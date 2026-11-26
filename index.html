@@ -1163,6 +1163,21 @@ input[type=range]{width:100%;accent-color:var(--accent);margin:0;height:22px}
       </div>
     </div>
   </div>
+  <div class="lab" id="fieldlab" hidden role="dialog" aria-modal="true" aria-label="The electric field between the needles and the funnel">
+    <div class="labdev">
+      <div class="dextop"><span class="dextitle">Electric field · needle to funnel</span><span class="dexcount" id="fieldstate">HV off</span><button type="button" class="dexx" data-close aria-label="Close">✕</button></div>
+      <nav class="trtabs" id="fieldtabs"><button type="button" data-m="s" aria-selected="false">Single · +</button><button type="button" data-m="d" aria-selected="true">Dual · ± conjugate</button></nav>
+      <div class="labbody">
+        <div class="labstage"><canvas id="fieldcv" aria-label="Field lines and a field map between the charged needles and the earthed funnel"></canvas><span class="senhint" id="fieldhint">Field lines run + → − · brighter is stronger · drag to turn</span><span class="fshow" id="fieldshow"><button type="button" data-s="lines" aria-pressed="true">Field lines</button><button type="button" data-s="map" aria-pressed="true">Field map</button></span></div>
+        <div class="labside">
+          <div class="labbtns"><button type="button" class="trbtn" id="fieldhv">HV supply</button></div>
+          <div class="labctl"><label class="lc"><span>Voltage per needle<b id="fieldVv"></b></span><input type="range" id="fieldV" min="0" max="15" step="0.5" value="6"></label><label class="lc"><span>Needle to funnel<b id="fieldDv"></b></span><input type="range" id="fieldD" min="6" max="20" step="0.5" value="12"></label></div>
+          <div class="labread" id="fieldread"></div>
+          <p class="labnote" id="fieldnote"></p>
+        </div>
+      </div>
+    </div>
+  </div>
   <div class="lab" id="diplab" hidden role="dialog" aria-modal="true" aria-label="PVDF dipole journey">
     <div class="labdev">
       <div class="dextop"><span class="dextitle">PVDF dipole journey</span><span class="dexcount" id="dipphase">1 / 3</span><button type="button" class="dexx" id="dipclose" aria-label="Back one level">✕</button></div>
@@ -1244,6 +1259,7 @@ input[type=range]{width:100%;accent-color:var(--accent);margin:0;height:22px}
     <div class="labels" id="labels"></div>
     <div class="alarm" id="alarm" aria-hidden="true"></div>
     <button type="button" class="homeb" id="homeb" aria-label="Back to the cover"><span>E<sup>4</sup></span></button>
+    <button type="button" class="fzoom" id="fieldzoom" aria-label="Zoom in to the electric field"><span class="g"><span class="z1">Zoom in</span><span class="z2">Electric field</span></span></button>
     <div class="ftoast" id="ftoast" role="status" aria-live="polite"><span class="k" id="ftoast-k"></span><span class="t" id="ftoast-t"></span></div>
     <div class="topbar">
       <div class="brand">
@@ -1281,6 +1297,10 @@ input[type=range]{width:100%;accent-color:var(--accent);margin:0;height:22px}
       <div class="card">
         <div class="cardh"><h2>Sample library</h2><span class="lbl">Cyan's yarns</span></div>
         <button type="button" class="dexopen" id="dexopen"><span class="lens"></span><span class="tx"><b>Open the sample library</b><span>9 yarns · flip page by page</span></span><span class="ar">›</span></button>
+      </div>
+      <div class="card">
+        <div class="cardh"><h2>Electric field</h2><span class="lbl">how the jet flies</span></div>
+        <button type="button" class="dexopen" id="fieldopen"><span class="lens">E</span><span class="tx"><b>Electric field lab</b><span>needles · funnel · field lines · jet</span></span><span class="ar">›</span></button>
       </div>
       <div class="card">
         <div class="cardh"><h2>Safety training</h2><span class="lbl">before you spin</span></div>
@@ -3518,7 +3538,7 @@ function jumpToFault(){
 function fly(k){
   curStation=k;/* the video offers come back every time you arrive, so closing one by mistake is never final */
   if(k==="jet")setTimeout(()=>{if(tipCur!=="jet"){tipSeen.delete("jet");showTip("jet");}},900);
-  if((k==="funnel"||k==="winder")&&M&&M.coax&&M.yarn==="good")setTimeout(()=>{if(tipCur!=="cx"){tipSeen.delete("cx");showTip("cx");}},900);if(k==="cone")setTimeout(()=>window.__coneVid&&__coneVid(),900);stEl.querySelectorAll("button:not(.lp)").forEach(b=>b.setAttribute("aria-pressed",b.id==="st-"+k));if(window.__ringTo)window.__ringTo(k);
+  if((k==="funnel"||k==="winder")&&M&&M.coax&&M.yarn==="good")setTimeout(()=>{if(tipCur!=="cx"){tipSeen.delete("cx");showTip("cx");}},900);if(k==="cone")setTimeout(()=>window.__coneVid&&__coneVid(),900);stEl.querySelectorAll("button:not(.lp)").forEach(b=>b.setAttribute("aria-pressed",b.id==="st-"+k));if(window.__ringTo)window.__ringTo(k);{const fz=document.getElementById("fieldzoom");if(fz)fz.classList.toggle("show",k==="feed");}
   const S=STATIONS[k];const p1=new THREE.Vector3(...S.pos()),t1=new THREE.Vector3(...S.tgt());
   if(reduce){camera.position.copy(p1);controls.target.copy(t1);controls.update();return;}
   tween={p0:camera.position.clone(),t0:controls.target.clone(),p1,t1,s:0};
@@ -4207,6 +4227,211 @@ function openConf(){const d=document.getElementById("conflab");d.dataset.from="d
     const S=document.getElementById("confS"),Sv=document.getElementById("confSv"),pS=()=>{Sv.textContent=CF.s+"%";};S.oninput=()=>{CF.s=+S.value;pS();if(sfx.wind)sfx.wind(1);};pS();}
   if(!CF.raf)CF.raf=requestAnimationFrame(cfDraw);}
 window.openConf=openConf;
+
+/* ===== Electric field lab: the needles' field, solved from their charges, traced and flown =====
+   units: cm, kV, kV/cm. Needles hold ±V, the funnel is earthed (0 V). The charges that make those
+   potentials are solved by a simple charge-simulation model: line charges along each needle,
+   surface patches over the funnel. The field anywhere is the sum of those charges. */
+const FL={on:false,dual:true,V:6,d:12,showL:true,showM:true,raf:0,k:0,mk:0,jt:0,last:0,need:true,state:"off"};
+const FLF={x0:-5.47,x1:0,r0:.57,r1:3.85,apex:5.1};
+const flR=u=>FLF.r0+(FLF.r1-FLF.r0)*Math.pow(clamp(u,0,1),1.15);
+let FLS=null,FLP=null;   /* packed segments and patches */
+function flPhi1(t,i,px,py,pz,self){
+  if(t===0){const o=i*8,S=FLS,wx=px-S[o],wy=py-S[o+1],wz=pz-S[o+2],al=wx*S[o+3]+wy*S[o+4]+wz*S[o+5];
+    const rx=wx-al*S[o+3],ry=wy-al*S[o+4],rz=wz-al*S[o+5],rho=Math.max(1e-4,Math.hypot(rx,ry,rz)),a=-al,b=S[o+6]-al;
+    return Math.asinh(b/rho)-Math.asinh(a/rho);}
+  const o=i*5,Q=FLP;if(self)return 3.525/Q[o+3];return 1/Math.max(.5*Q[o+3],Math.hypot(px-Q[o],py-Q[o+1],pz-Q[o+2]));}
+function flSolve(){
+  const sides=FL.dual?[1,-1]:[1],rN=.036,LN=4,NS=14;
+  const tips=sides.map(s=>{const tip=new THREE.Vector3(FL.d*.8,0,s*FL.d*.6),tg=new THREE.Vector3(3.6,0,s*1.0);return {s,tip,dir:tg.clone().sub(tip).normalize()};});
+  const seg=[],col=[],V=[];
+  tips.forEach(T=>{const pr=new THREE.Vector3().crossVectors(T.dir,new THREE.Vector3(0,1,0)).normalize();let a=0;
+    for(let k=0;k<NS;k++){const L=LN*(Math.pow((k+1)/NS,2)-Math.pow(k/NS,2)),A=T.tip.clone().addScaledVector(T.dir,-a),u=T.dir.clone().negate();
+      seg.push([A.x,A.y,A.z,u.x,u.y,u.z,L,0]);const c=A.clone().addScaledVector(u,L/2).addScaledVector(pr,rN);col.push([c.x,c.y,c.z]);V.push(T.s*FL.V);a+=L;}});
+  const pat=[],NR=9,NA=22;
+  for(let i=0;i<NR;i++){const u0=i/NR,u1=(i+1)/NR,u=(i+.5)/NR,x=FLF.x0+(FLF.x1-FLF.x0)*u,r=flR(u),ds=Math.hypot((FLF.x1-FLF.x0)/NR,flR(u1)-flR(u0));
+    for(let j=0;j<NA;j++){const th=(j+.5)/NA*Math.PI*2;pat.push([x,r*Math.sin(th),r*Math.cos(th),Math.sqrt(2*Math.PI*r/NA*ds),0]);col.push([x,r*Math.sin(th),r*Math.cos(th)]);V.push(0);}}
+  FLS=new Float64Array(seg.length*8);seg.forEach((s,i)=>FLS.set(s,i*8));FLP=new Float64Array(pat.length*5);pat.forEach((p,i)=>FLP.set(p,i*5));
+  const ns=seg.length,n=ns+pat.length,A=new Float64Array(n*n),b=new Float64Array(n);
+  for(let i=0;i<n;i++){const p=col[i];b[i]=V[i];for(let j=0;j<n;j++)A[i*n+j]=j<ns?flPhi1(0,j,p[0],p[1],p[2],false):flPhi1(1,j-ns,p[0],p[1],p[2],i===j);}
+  for(let k=0;k<n;k++){let m=k,mv=Math.abs(A[k*n+k]);for(let i=k+1;i<n;i++){const v=Math.abs(A[i*n+k]);if(v>mv){mv=v;m=i;}}
+    if(m!==k){for(let j=0;j<n;j++){const t=A[k*n+j];A[k*n+j]=A[m*n+j];A[m*n+j]=t;}const t=b[k];b[k]=b[m];b[m]=t;}
+    const dk=A[k*n+k];for(let i=k+1;i<n;i++){const f=A[i*n+k]/dk;if(!f)continue;for(let j=k;j<n;j++)A[i*n+j]-=f*A[k*n+j];b[i]-=f*b[k];}}
+  for(let i=n-1;i>=0;i--){let s=b[i];for(let j=i+1;j<n;j++)s-=A[i*n+j]*b[j];b[i]=s/A[i*n+i];}
+  for(let i=0;i<ns;i++)FLS[i*8+7]=b[i];for(let i=0;i<pat.length;i++)FLP[i*5+4]=b[ns+i];
+  FL.tips=tips;FL.LN=LN;}
+function flE(px,py,pz,E){let ex=0,ey=0,ez=0;const S=FLS,Q=FLP;
+  for(let o=0;o<S.length;o+=8){const q=S[o+7],wx=px-S[o],wy=py-S[o+1],wz=pz-S[o+2],ux=S[o+3],uy=S[o+4],uz=S[o+5],al=wx*ux+wy*uy+wz*uz;
+    let rx=wx-al*ux,ry=wy-al*uy,rz=wz-al*uz;const rho=Math.max(1e-5,Math.hypot(rx,ry,rz)),a=-al,b=S[o+6]-al,ra=Math.sqrt(a*a+rho*rho),rb=Math.sqrt(b*b+rho*rho);
+    const Eu=q*(1/rb-1/ra),En=q/rho*(b/rb-a/ra);rx/=rho;ry/=rho;rz/=rho;ex+=Eu*ux+En*rx;ey+=Eu*uy+En*ry;ez+=Eu*uz+En*rz;}
+  for(let o=0;o<Q.length;o+=5){const dx=px-Q[o],dy=py-Q[o+1],dz=pz-Q[o+2],s=.15*Q[o+3],r2=dx*dx+dy*dy+dz*dz+s*s,f=Q[o+4]/(r2*Math.sqrt(r2));ex+=f*dx;ey+=f*dy;ez+=f*dz;}
+  E[0]=ex;E[1]=ey;E[2]=ez;return Math.hypot(ex,ey,ez);}
+function flEP(px,py,pz,E){const m=flE(px,py,pz,E);E[3]=flPhi(px,py,pz);return m;}
+function flPhi(px,py,pz){let s=0;for(let i=0;i<FLS.length/8;i++)s+=FLS[i*8+7]*flPhi1(0,i,px,py,pz,false);for(let i=0;i<FLP.length/5;i++)s+=FLP[i*5+4]*flPhi1(1,i,px,py,pz,false);return s;}
+function flHitFunnel(x,y,z){if(x<FLF.x0-.05||x>FLF.x1+.05)return false;const u=(x-FLF.x0)/(FLF.x1-FLF.x0);return Math.abs(Math.hypot(y,z)-flR(u))<.12;}
+function flNearNeedle(T,x,y,z){const wx=x-T.tip.x,wy=y-T.tip.y,wz=z-T.tip.z,al=-(wx*T.dir.x+wy*T.dir.y+wz*T.dir.z);if(al<-.15||al>FL.LN)return false;
+  return Math.hypot(wx+al*T.dir.x,wy+al*T.dir.y,wz+al*T.dir.z)<.16;}
+function flTrace(x,y,z,sg,own,stopMid){const pts=[x,y,z],es=[],E=[0,0,0];let end="far";
+  for(let it=0;it<900;it++){const m=flE(x,y,z,E);if(it===0)es.push(m);if(m<1e-7)break;
+    let dT=99;FL.tips.forEach(T=>{dT=Math.min(dT,Math.hypot(x-T.tip.x,y-T.tip.y,z-T.tip.z));});const h=clamp(.03+.07*dT,.03,.5);
+    const mx=x+sg*E[0]/m*h/2,my=y+sg*E[1]/m*h/2,mz=z+sg*E[2]/m*h/2,m2=flE(mx,my,mz,E);if(m2<1e-7)break;
+    const nz=z+sg*E[2]/m2*h;if(stopMid&&nz*z<=0){x+=sg*E[0]/m2*h*(z/(z-nz));y+=sg*E[1]/m2*h*(z/(z-nz));z=0;pts.push(x,y,z);es.push(m2);end="mid";break;}
+    x+=sg*E[0]/m2*h;y+=sg*E[1]/m2*h;z=nz;pts.push(x,y,z);es.push(m2);
+    if(flHitFunnel(x,y,z)){end="funnel";break;}
+    if(FL.tips.some(T=>T!==own&&flNearNeedle(T,x,y,z))){end="needle";break;}
+    if(Math.hypot(x-3,y,z)>32){end="far";break;}}
+  return {pts,es,end};}
+/* kV/cm → colour: dark → teal → cyan → white */
+function flCol(e){const t=clamp((Math.log10(Math.max(e,1e-4))+1.7)/2.7,0,1),S=[[0,.03,.05,.08],[.35,.05,.22,.3],[.7,.21,.82,.88],[1,.96,1,1]];
+  for(let i=1;i<S.length;i++)if(t<=S[i][0]){const a=S[i-1],b=S[i],f=(t-a[0])/(b[0]-a[0]);return [a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f,a[3]+(b[3]-a[3])*f];}return [1,1,1];}
+function flTag(txt,col,w){const c=document.createElement("canvas");c.width=512;c.height=96;const g=c.getContext("2d");g.font="600 44px Georgia, 'Times New Roman', serif";g.textAlign="center";g.textBaseline="middle";
+  g.shadowColor=col;g.shadowBlur=18;g.fillStyle=col;g.fillText(txt,256,50);g.shadowBlur=0;g.fillStyle="#F4FDFF";g.globalAlpha=.55;g.fillText(txt,256,50);
+  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false,depthTest:false}));s.scale.set(w||5.2,(w||5.2)*96/512,1);s.renderOrder=9;return s;}
+function flInit(){const cv=document.getElementById("fieldcv"),R=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:false});R.setPixelRatio(Math.min(2,devicePixelRatio||1));
+  const sc=new THREE.Scene();sc.background=new THREE.Color(0x05070a);sc.fog=new THREE.Fog(0x05070a,60,140);
+  const cam=new THREE.PerspectiveCamera(34,1,.1,300);cam.position.set(14,26,30);
+  const oc=new THREE.OrbitControls(cam,cv);oc.target.set(3,0,0);oc.enableDamping=true;oc.enablePan=false;oc.minDistance=8;oc.maxDistance=90;oc.autoRotate=true;oc.autoRotateSpeed=.25;
+  cv.addEventListener("pointerdown",()=>{oc.autoRotate=false;});
+  sc.add(new THREE.AmbientLight(0x8fa6c0,.6));const key=new THREE.DirectionalLight(0xf2f8ff,.9);key.position.set(8,20,14);sc.add(key);const rim=new THREE.PointLight(0x36d0e0,.7,60);rim.position.set(-10,6,10);sc.add(rim);
+  const pg=new THREE.PolarGridHelper(26,24,10,64,0x1d4a55,0x12262d);pg.position.set(3,-6,0);pg.material.transparent=true;pg.material.opacity=.25;sc.add(pg);
+  /* funnel: gold shell, its rim, a hollow shaft behind */
+  const prof=[];for(let i=0;i<=24;i++){const u=i/24;prof.push(new THREE.Vector2(flR(u),FLF.x0+(FLF.x1-FLF.x0)*u));}
+  const fg=new THREE.Group();sc.add(fg);
+  const fm=new THREE.Mesh(new THREE.LatheGeometry(prof,64),new THREE.MeshStandardMaterial({color:0xc9a24a,metalness:.75,roughness:.32,side:THREE.DoubleSide,transparent:true,opacity:.82,emissive:0x2a1d05}));fm.rotation.z=-Math.PI/2;fg.add(fm);
+  const fw=new THREE.Mesh(new THREE.LatheGeometry(prof,24),new THREE.MeshBasicMaterial({color:0xf3d58a,wireframe:true,transparent:true,opacity:.18}));fw.rotation.z=-Math.PI/2;fg.add(fw);
+  const sh=new THREE.Mesh(new THREE.CylinderGeometry(.35,.35,6,20),new THREE.MeshStandardMaterial({color:0x7d848b,metalness:.6,roughness:.4}));sh.rotation.z=Math.PI/2;sh.position.x=FLF.x0-3;sc.add(sh);
+  /* fibre web from the rim to the twist point */
+  const wb=[];for(let j=0;j<36;j++){const th=j/36*Math.PI*2;wb.push(new THREE.Vector3(0,FLF.r1*Math.sin(th),FLF.r1*Math.cos(th)),new THREE.Vector3(FLF.apex,0,0));}
+  const web=new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(wb),new THREE.LineBasicMaterial({color:0xf6e7b8,transparent:true,opacity:0}));sc.add(web);
+  /* the field map: a slice through the needles and the funnel axis */
+  const mc=document.createElement("canvas");mc.width=180;mc.height=150;const mt=new THREE.CanvasTexture(mc);
+  const map=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:mt,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide}));map.rotation.x=-Math.PI/2;map.position.y=-.02;sc.add(map);
+  /* sparks: charge drifting along the field */
+  const dc=document.createElement("canvas");dc.width=dc.height=32;{const g=dc.getContext("2d"),gr=g.createRadialGradient(16,16,0,16,16,16);gr.addColorStop(0,"rgba(255,255,255,1)");gr.addColorStop(.4,"rgba(160,240,250,.6)");gr.addColorStop(1,"rgba(54,208,224,0)");g.fillStyle=gr;g.fillRect(0,0,32,32);}
+  const spG=new THREE.BufferGeometry();spG.setAttribute("position",new THREE.BufferAttribute(new Float32Array(3*400),3));
+  const spk=new THREE.Points(spG,new THREE.PointsMaterial({size:.55,map:new THREE.CanvasTexture(dc),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,color:0xdffbff}));sc.add(spk);
+  const linesG=new THREE.Group();sc.add(linesG);const ndG=new THREE.Group();sc.add(ndG);
+  const jetM=new THREE.LineBasicMaterial({color:0xf4fbff,transparent:true,opacity:.95});
+  Object.assign(FL,{R,sc,cam,oc,fg,web,map,mc,mt,spk,spG,linesG,ndG,jetM,dcT:new THREE.CanvasTexture(dc)});
+  FL.tagF=flTag("Funnel · 0 V","#E2B93B",6);FL.tagF.position.set(-2.4,5.4,0);sc.add(FL.tagF);}
+/* rebuild needles, field lines and the map after any change */
+function flRebuild(){if(!FL.R)return;flSolve();
+  const {ndG,linesG}=FL;while(ndG.children.length)ndG.remove(ndG.children[0]);while(linesG.children.length){const o=linesG.children[0];linesG.remove(o);if(o.geometry)o.geometry.dispose();}
+  const mPos=new THREE.MeshStandardMaterial({color:0xe5533f,roughness:.4,metalness:.3,emissive:0x3a0c06}),mNeg=new THREE.MeshStandardMaterial({color:0x4f8cff,roughness:.4,metalness:.3,emissive:0x061436}),mSt=new THREE.MeshStandardMaterial({color:0xd8dde2,metalness:.85,roughness:.25});
+  FL.drops=[];FL.L=[];FL.jets=[];
+  FL.tips.forEach(T=>{const q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),T.dir);
+    const nb=new THREE.Mesh(new THREE.CylinderGeometry(.09,.09,FL.LN,16),mSt);nb.quaternion.copy(q);nb.position.copy(T.tip).addScaledVector(T.dir,-FL.LN/2);ndG.add(nb);
+    const hub=new THREE.Mesh(new THREE.CylinderGeometry(.5,.34,1.3,20),T.s>0?mPos:mNeg);hub.quaternion.copy(q);hub.position.copy(T.tip).addScaledVector(T.dir,-FL.LN-.6);ndG.add(hub);
+    const drop=new THREE.Mesh(new THREE.SphereGeometry(.2,18,14),new THREE.MeshStandardMaterial({color:0xeef4f6,roughness:.15,metalness:.1,transparent:true,opacity:.9}));drop.position.copy(T.tip);ndG.add(drop);
+    const cone=new THREE.Mesh(new THREE.ConeGeometry(.17,.42,20,1,true),drop.material);cone.quaternion.copy(q);cone.position.copy(T.tip).addScaledVector(T.dir,.2);ndG.add(cone);
+    const tag=flTag((T.s>0?"+":"−")+FL.V.toFixed(1)+" kV",T.s>0?"#FF7A66":"#7FA8FF",4.4);tag.position.copy(T.tip).addScaledVector(T.dir,-FL.LN-1.2).add(new THREE.Vector3(0,2.2,0));ndG.add(tag);
+    FL.drops.push({T,drop,cone});
+    if(FL.V<=0)return;const sg=T.s>0?1:-1;
+    /* seeds: a little sphere round the tip, plus a ring round the shank */
+    const seeds=[],N=30,ga=Math.PI*(3-Math.sqrt(5));
+    for(let i=0;i<N;i++){const y=1-2*(i+.5)/N,r=Math.sqrt(1-y*y),a=i*ga,v=new THREE.Vector3(r*Math.cos(a),y,r*Math.sin(a));if(v.dot(T.dir)>-.2)seeds.push(T.tip.clone().addScaledVector(v,.3));}
+    const pr=new THREE.Vector3().crossVectors(T.dir,new THREE.Vector3(0,1,0)).normalize(),pu=new THREE.Vector3().crossVectors(pr,T.dir);
+    for(let i=0;i<6;i++){const a=i/6*Math.PI*2;seeds.push(T.tip.clone().addScaledVector(T.dir,-1.6).addScaledVector(pr,.3*Math.cos(a)).addScaledVector(pu,.3*Math.sin(a)));}
+    seeds.forEach(p=>{const L=flTrace(p.x,p.y,p.z,sg,T,false);if(T.s<0&&L.end==="needle")return;if(L.pts.length<9)return;
+      const n=L.pts.length/3,pos=new Float32Array(L.pts),col=new Float32Array(n*3),acc=new Float32Array(n);
+      for(let i=0;i<n;i++){const c=flCol(L.es[i]*3).map(v=>Math.max(.32,Math.min(1,v*1.1+.08)));col.set(c,i*3);if(i)acc[i]=acc[i-1]+Math.hypot(pos[i*3]-pos[i*3-3],pos[i*3+1]-pos[i*3-2],pos[i*3+2]-pos[i*3-1]);}
+      const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.BufferAttribute(pos,3));g.setAttribute("color",new THREE.BufferAttribute(col,3));
+      const ln=new THREE.Line(g,new THREE.LineBasicMaterial({vertexColors:true,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false}));ln.renderOrder=3;linesG.add(ln);
+      FL.L.push({ln,n,pos,acc,es:L.es,sg,sp:[Math.random(),Math.random()+.5]});});
+    /* the jet's guide: the field line that leaves the very tip */
+    const p0=T.tip.clone().addScaledVector(T.dir,.25),G=flTrace(p0.x,p0.y,p0.z,sg,T,FL.dual);const gp=[];for(let i=0;i<G.pts.length;i+=3)gp.push(new THREE.Vector3(G.pts[i],G.pts[i+1],G.pts[i+2]));
+    if(FL.dual&&G.end!=="mid")gp.push(new THREE.Vector3(FLF.apex,0,0));if(!FL.dual&&G.end==="far")gp.length=Math.min(gp.length,40);
+    const gc=gp.length>1?new THREE.CatmullRomCurve3([T.tip.clone(),...gp.filter((_,i)=>i%2===0||i===gp.length-1)]):null;
+    const jl=new THREE.Line(new THREE.BufferGeometry(),FL.jetM.clone());jl.material.color.set(T.s>0?0xffe9e4:0xe6eeff);ndG.add(jl);FL.jets.push({T,gc,jl,len:gc?gc.getLength():0});});
+  /* readouts from the solved field */
+  const E=[0,0,0],T0=FL.tips[0];FL.eTip=FL.V>0?flE(T0.tip.x+T0.dir.x*.1,T0.tip.y+T0.dir.y*.1,T0.tip.z+T0.dir.z*.1,E):0;
+  const mid=T0.tip.clone().lerp(new THREE.Vector3(3.6,0,T0.s),.5);FL.eMid=FL.V>0?flE(mid.x,mid.y,mid.z,E):0;
+  flMap();flText();}
+function flMap(){const {mc,mt,map}=FL,g=mc.getContext("2d"),W=mc.width,H=mc.height;
+  const x0=-9,x1=FL.d*.8+4,zh=FL.d*.6+4,z0=-zh,z1=FL.dual?zh:Math.max(6,zh*.55);
+  map.geometry.dispose();map.geometry=new THREE.PlaneGeometry(x1-x0,z1-z0);map.position.set((x0+x1)/2,-.02,(z0+z1)/2);
+  const img=g.createImageData(W,H),E=[0,0,0,0],ph=new Float32Array(W*H),em=new Float32Array(W*H);
+  for(let j=0;j<H;j++)for(let i=0;i<W;i++){const x=x0+(i+.5)/W*(x1-x0),z=z0+(j+.5)/H*(z1-z0);if(FL.V>0){em[j*W+i]=flEP(x,0,z,E);ph[j*W+i]=E[3];}}
+  /* colour runs on a log scale around the field halfway down the gap, so the whole gap shows its gradient */
+  const T0=FL.tips[0],mx=(T0.tip.x+FLF.x1)/2,mz=T0.tip.z/2,eR=Math.max(1e-4,flE(mx,0,mz,E)),lo=Math.log10(eR)-.8,hi=Math.log10(eR)+1.9;
+  const S=[[0,10,22,40],[.35,12,62,98],[.7,36,180,204],[1,232,252,255]];
+  const cm=e=>{const t=clamp((Math.log10(Math.max(e,1e-6))-lo)/(hi-lo),0,1);for(let i=1;i<S.length;i++)if(t<=S[i][0]){const a=S[i-1],b=S[i],f=(t-a[0])/(b[0]-a[0]);return [a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f,a[3]+(b[3]-a[3])*f];}return [232,252,255];};
+  /* equipotentials at halving fractions of the needle voltage, plus the 0 V line */
+  const LV=[-.5,-.25,-.12,-.06,-.03,0,.03,.06,.12,.25,.5].map(f=>f*FL.V),lvI=v=>{let n=0;for(let q=0;q<LV.length;q++)if(v>LV[q])n++;return n;};
+  for(let j=0;j<H;j++)for(let i=0;i<W;i++){const k=j*W+i,o=k*4,c=cm(em[k]);let r=c[0],gg=c[1],b=c[2],a=205;
+    if(FL.V>0){const bd=lvI(ph[k]),br=i<W-1?lvI(ph[k+1]):bd,bb=j<H-1?lvI(ph[k+W]):bd;
+      if(bd!==br||bd!==bb){const top=Math.max(bd,br,bb);if(top===6&&Math.min(bd,br,bb)===5){r=226;gg=185;b=59;}else if(top>6){r=255;gg=128;b=108;}else{r=132;gg=172;b=255;}a=255;}}
+    const x=x0+(i+.5)/W*(x1-x0),z=z0+(j+.5)/H*(z1-z0);if(x<FLF.x1+.2&&x>FLF.x0-.2&&Math.abs(z)<flR((x-FLF.x0)/(FLF.x1-FLF.x0))-.15)a=Math.min(a,90);
+    img.data[o]=r;img.data[o+1]=gg;img.data[o+2]=b;img.data[o+3]=a;}
+  g.putImageData(img,0,0);mt.needsUpdate=true;}
+function flText(){const Mm=window.__es?__es.M():null,Eon=Mm?Mm.Eon:.3,Emax=Mm?Mm.Emax:1.35,Eeff=FL.V/FL.d*(FL.dual?1.45:1);
+  FL.state=!FL.on||FL.V<=0?"off":Eeff<Eon?"drip":Eeff>Emax?"multi":"stable";
+  const st={off:"HV off",drip:"drip · no jet",stable:"stable cone · jet",multi:"multi-jet"}[FL.state];
+  document.getElementById("fieldstate").textContent=st;
+  const rd=[["Needle potential",(FL.dual?"±":"+")+FL.V.toFixed(1)+" kV"],["Average field V/d",(FL.V/FL.d).toFixed(2)+" kV/cm"],
+    ["1 mm from the tip",FL.on?FL.eTip.toFixed(1)+" kV/cm":"0"],["Halfway to the funnel",FL.on?FL.eMid.toFixed(2)+" kV/cm":"0"],
+    ["Field at the cone",Eeff.toFixed(2)+" kV/cm"],["Cone window · this solution",Eon.toFixed(2)+"–"+Emax.toFixed(2)+" kV/cm"]];
+  document.getElementById("fieldread").innerHTML=rd.map(r=>"<div><span>"+r[0]+"</span><b>"+r[1]+"</b></div>").join("");
+  const k=FL.eMid>0?Math.round(FL.eTip/FL.eMid):0;
+  const tx={off:"No voltage, no field. The solution just hangs at the needle as a drop. Flip the HV switch.",
+    drip:"The field at the drop is below the cone window for this solution, so surface tension wins. The drop stretches but no jet leaves. Raise the voltage or close the gap.",
+    multi:"The field is above the cone window. The cone splits and several jets leave at once, so the fibre goes uneven. Lower the voltage.",
+    stable:FL.dual?"Most field lines run from the + needle to the − needle, and the earthed funnel sits at 0 V between them. Near each tip the lines crowd together, so the field there is about "+k+"× the field halfway. That pulls charge into a Taylor cone and a jet leaves along the field. It soon starts to whip and thin. The + and − jets attract, meet in front of the funnel and cancel their charge. The turning funnel catches the neutral web and twists it into yarn.":
+      "Field lines leave the + needle and land on the earthed funnel. They crowd at the sharp tip, so the field there is about "+k+"× the field halfway. That pulls charge into a Taylor cone and a jet leaves along the field. After a few centimetres it starts to whip, stretches and thins into fibre, then lands on the funnel."};
+  document.getElementById("fieldnote").innerHTML=tx[FL.state]+" <span class=\"flsm\">Field solved from the charges on the needles and an earthed funnel. The frame, the bench and the jet's own charge also shape a real field, so read the numbers as estimates.</span>";}
+function flFit(W,H,dock){const ha=Math.tan(17*Math.PI/180),He=Math.max(140,H-dock),x0=-8.5,x1=FL.d*.8+4.5,hx=(x1-x0)/2,hz=(FL.dual?FL.d*.6+5:(FL.d*.6+9.5)/2+2.5)*.92;
+  const D=1.1*Math.max(hz*H/(He*ha),hx*H/(ha*W))*(W/He<.9?1.15:1);FL.oc.target.set((x0+x1)/2,0,FL.dual?0:(FL.d*.6+.5)/2-1.5);FL.sc.fog.near=D*1.6;FL.sc.fog.far=D*3.2;const v=new THREE.Vector3(.08,.86,.5).normalize();
+  FL.cam.position.copy(FL.oc.target).addScaledVector(v,D);FL.oc.maxDistance=Math.max(90,D*1.8);FL.oc.update();}
+/* the loop always reschedules itself, so one bad frame can never freeze the lab */
+function flDraw(t){const d=document.getElementById("fieldlab");if(d.hidden){FL.raf=0;return;}try{flDraw0(t);}catch(e){console.error(e);}FL.raf=requestAnimationFrame(flDraw);}
+function flDraw0(t){if(!FL.R){flInit();FL.need=true;}
+  if(FL.need){FL.need=false;flRebuild();}
+  const cv=document.getElementById("fieldcv"),W=cv.clientWidth,H=cv.clientHeight,dt=Math.min(.05,(t-(FL.last||t))/1000);FL.last=t;
+  const sd=document.querySelector("#fieldlab .labside"),dock=sd?sd.offsetHeight:0,sz=FL.R.getSize(new THREE.Vector2());
+  if(W&&H&&(sz.x!==W||sz.y!==H||FL.dock!==dock)){FL.dock=dock;FL.R.setSize(W,H,false);FL.cam.aspect=W/H;FL.cam.setViewOffset(W,H,0,dock*.5-20,W,H);
+    FL.fitA=null;FL.cam.updateProjectionMatrix();}
+  if(FL.fitA==null){FL.fitA=1;flFit(W,H,dock);}
+  const on=FL.on&&FL.V>0;FL.k+=((on?1:0)-FL.k)*Math.min(1,dt*2.2);FL.mk+=((on&&FL.showM?1:0)-FL.mk)*Math.min(1,dt*3);
+  FL.fg.rotation.x+=dt*.8;FL.map.material.opacity=.8*FL.mk;FL.map.visible=FL.mk>.01;
+  /* field lines grow out of the tips; sparks drift along them, faster where the field is strong */
+  const P=FL.spG.attributes.position.array;let np=0;const lv=FL.k>.01;
+  (FL.L||[]).forEach(L=>{L.ln.visible=lv&&FL.showL;L.ln.geometry.setDrawRange(0,Math.max(2,Math.round(L.n*clamp(FL.k*1.2,0,1))));L.ln.material.opacity=.95*FL.k;
+    if(!L.ln.visible)return;L.sp.forEach((s,i)=>{const tot=L.acc[L.n-1];let a=(s%1)*tot,j=0;while(j<L.n-2&&L.acc[j+1]<a)j++;const f=clamp((a-L.acc[j])/Math.max(1e-6,L.acc[j+1]-L.acc[j]),0,1);
+      if(np<400){P[np*3]=L.pos[j*3]+(L.pos[j*3+3]-L.pos[j*3])*f;P[np*3+1]=L.pos[j*3+1]+(L.pos[j*3+4]-L.pos[j*3+1])*f;P[np*3+2]=L.pos[j*3+2]+(L.pos[j*3+5]-L.pos[j*3+2])*f;np++;}
+      const e=L.es[j]||0;L.sp[i]=s+dt*(1.2+6*clamp(e/1.5,0,1))/Math.max(4,tot);});});
+  FL.spG.setDrawRange(0,np);FL.spG.attributes.position.needsUpdate=true;FL.spk.visible=lv&&FL.showL;FL.spk.material.opacity=FL.k;
+  /* drop → cone → jet */
+  FL.jt+=dt;const st=FL.state;
+  (FL.drops||[]).forEach(D=>{const c=st==="stable"||st==="multi"?FL.k:0;D.drop.scale.setScalar(1-.75*c+(st==="drip"?.25*Math.sin(t/300)*FL.k:0));D.drop.position.copy(D.T.tip).addScaledVector(D.T.dir,.12+(st==="drip"?.15*FL.k:0));D.cone.scale.setScalar(Math.max(.001,c));D.cone.visible=c>.02;});
+  (FL.jets||[]).forEach(J=>{const show=(st==="stable"||st==="multi")&&J.gc&&FL.k>.3;J.jl.visible=show;if(!show)return;
+    const S=J.len*clamp((FL.k-.3)/.7,0,1),Ls=Math.min(2.4,.22*J.len),pts=[],nj=st==="multi"?3:1,up=new THREE.Vector3(0,1,0);
+    for(let m=0;m<nj;m++){const off=m?((m===1?1:-1)*.5):0;for(let s=0;s<=S;s+=.06){const u=s/J.len,p=J.gc.getPointAt(Math.min(1,u)),tg=J.gc.getTangentAt(Math.min(1,u));
+        const n1=new THREE.Vector3().crossVectors(tg,up).normalize(),n2=new THREE.Vector3().crossVectors(n1,tg);
+        if(off)p.addScaledVector(n1,off*Math.min(1,s/1.5)).addScaledVector(n2,.3*off*Math.min(1,s/1.5));
+        if(s>Ls){const w=(s-Ls)/Math.max(.5,J.len-Ls),R=(.7+.06*FL.V)*Math.pow(w,1.4)*(FL.dual?.75:1)*(1-.6*Math.pow(w,6)),a=(s-Ls)*3.1-FL.jt*9+m*2;p.addScaledVector(n1,R*Math.cos(a)).addScaledVector(n2,R*Math.sin(a));}
+        pts.push(p);}if(nj>1&&m<nj-1)pts.push(pts[pts.length-1]);}
+    J.jl.geometry.setFromPoints(pts);J.jl.material.opacity=.9;});
+  FL.web.material.opacity=(st==="stable"?.35:0)*FL.k;
+  {const vt=document.querySelector("#fieldlab .vtog");if(vt&&vt._sync)vt._sync(t);}
+  FL.oc.update();FL.R.render(FL.sc,FL.cam);}
+function openField(from){const d=document.getElementById("fieldlab");d.dataset.from=from||"field";d.hidden=false;requestAnimationFrame(()=>d.classList.add("on"));
+  const Mm=window.__es?__es.M():null;FL.dual=Mm?!!Mm.dual:true;FL.V=clamp(Math.round((P.V||6)*2)/2,0,15);FL.d=clamp(Math.round((P.d||12)*2)/2,6,20);FL.need=true;
+  FL.fitA=null;const tabs=document.querySelectorAll("#fieldtabs button"),sync=()=>tabs.forEach(b=>b.setAttribute("aria-selected",String((b.dataset.m==="d")===FL.dual)));
+  const V=document.getElementById("fieldV"),Vv=document.getElementById("fieldVv"),G=document.getElementById("fieldD"),Gv=document.getElementById("fieldDv");
+  const pV=()=>{Vv.textContent=(FL.dual?"±":"+")+FL.V.toFixed(1)+" kV";},pG=()=>{Gv.textContent=FL.d.toFixed(1)+" cm";};
+  if(!d._built){d._built=1;document.getElementById("fieldtabs").classList.add("fbubs");
+    tabs.forEach(b=>b.onclick=()=>{FL.dual=b.dataset.m==="d";sync();pV();FL.need=true;FL.fitA=null;sfx.tick&&sfx.tick();if(window.__hapt)__hapt("tap");});
+    let tm=0;const later=()=>{clearTimeout(tm);tm=setTimeout(()=>{FL.need=true;},140);};
+    V.oninput=()=>{FL.V=+V.value;pV();flText();later();};G.oninput=()=>{FL.d=+G.value;pG();flText();later();};
+    document.querySelectorAll("#fieldshow button").forEach(b=>b.onclick=()=>{const on=b.getAttribute("aria-pressed")!=="true";b.setAttribute("aria-pressed",String(on));if(b.dataset.s==="map")FL.showM=on;else FL.showL=on;sfx.tick&&sfx.tick();if(window.__hapt)__hapt("tap");});
+    if(window.__bub){tabs.forEach(b=>__bub(b));document.querySelectorAll("#fieldshow button").forEach(b=>__bub(b));}
+    vToggle(document.getElementById("fieldhv"),"HV supply",()=>FL.on,on=>{FL.on=on;flText();},()=>FL.on?"field on":"standby");}
+  V.value=FL.V;G.value=FL.d;sync();pV();pG();if(FL.R)flText();
+  if(!FL.raf)FL.raf=requestAnimationFrame(flDraw);}
+window.openField=openField;window.__fl={FL,rebuild:()=>flRebuild()};
+{const fo=document.getElementById("fieldopen");if(fo)fo.onclick=()=>openField("field");const fz=document.getElementById("fieldzoom");if(fz){fz.onclick=()=>openField("field");setTimeout(()=>{if(window.__bub)__bub(fz);},600);}}
+addEventListener("keydown",e=>{if(e.key==="Escape"&&!document.getElementById("fieldlab").hidden)closeLab("fieldlab");});
+
 function openPol(from){const d=document.getElementById("pollab");d.dataset.from=from||"field";d.hidden=false;requestAnimationFrame(()=>d.classList.add("on"));
   if(!d._built){d._built=1;polBuildCtl();document.getElementById("polplay").onclick=polPlay;
     {const ct=document.querySelector("#polzoom button[data-z=cut]"),st=document.querySelector("#pollab .labstage");if(ct&&st){setTimeout(()=>{st.appendChild(ct);ct.classList.add("cutchip");},0);}}document.getElementById("polnote").textContent="Corona triode: the needle sprays ions, the grid sets the surface potential, and the field across the sample switches β-phase dipoles once it beats the coercive field. Heat lowers the coercive field and speeds switching; cooling with the field on freezes the order. Values are illustrative, built from typical PVDF figures (coercive field ~50 MV/m, dense poled film d₃₁ ~22 pC/N), and will be replaced by your measurements.";
@@ -4740,6 +4965,92 @@ requestAnimationFrame(frame);
 })();
 </script>
 <script>if("serviceWorker" in navigator){addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));}</script>
+<style>
+/* electric field lab: shares the chain-shapes lab look */
+#fieldlab{padding:0;background:#050607}
+#fieldlab .labdev{width:100%;height:100%;max-height:none;border:0;border-radius:0;background:#050607;position:relative}
+#fieldlab .dextop{position:absolute;left:0;right:0;top:0;z-index:3;background:linear-gradient(rgba(5,6,7,.85),rgba(5,6,7,0));border:0;padding-top:calc(12px + env(safe-area-inset-top,0px))}
+#fieldlab .trtabs{position:absolute;left:50%;top:calc(54px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:3;border:1px solid rgba(127,227,236,.3);background:rgba(10,30,38,.6);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+#fieldlab .trtabs button{color:#7FB9C0}
+#fieldlab .trtabs button[aria-selected="true"]{color:#E6FBFD;border-bottom-color:#7FE3EC;text-shadow:0 0 8px rgba(127,227,236,.8)}
+#fieldlab .labbody{position:absolute;inset:0;display:block;overflow:hidden}
+#fieldlab .labstage{position:absolute;inset:0}
+#fieldlab .senhint{top:calc(100px + env(safe-area-inset-top,0px));color:#7FB9C0}
+#fieldlab .labside{position:absolute;left:0;right:0;bottom:0;z-index:2;max-height:44%;overflow-y:auto;border:0;border-top:1px solid rgba(127,227,236,.5);
+  background:linear-gradient(rgba(6,28,36,.88),rgba(3,14,18,.95));box-shadow:0 -10px 40px rgba(47,196,212,.18),inset 0 1px 0 rgba(127,227,236,.25);
+  padding:12px max(16px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px 18px;align-content:start}
+#fieldlab .labread{grid-template-columns:repeat(2,minmax(0,1fr))}
+#fieldlab .labread div{border-color:rgba(127,227,236,.22);background:rgba(47,196,212,.06)}
+#fieldlab .labread span{color:#6FA9B0}
+#fieldlab .labread b{color:#BFF6FB;font-size:14px;text-shadow:0 0 8px rgba(47,196,212,.7);font-variant-numeric:tabular-nums}
+#fieldlab .lc{color:#BFE9EE}
+#fieldlab .lc b{color:#BFF6FB}
+#fieldlab .labseg{border-color:rgba(127,227,236,.3);background:rgba(47,196,212,.05)}
+#fieldlab .labseg button{color:#9CCAD0}
+#fieldlab .labseg button[aria-pressed="true"]{background:rgba(47,196,212,.3);color:#E6FBFD}
+#fieldlab .labnote{color:#8DBAC0;grid-column:1/-1}
+#fieldlab .labnote b{color:#E6FBFD}
+#fieldlab .trbtn{background:rgba(47,196,212,.75)}
+#fieldlab .trbtn.ghost{background:rgba(47,196,212,.08);border-color:rgba(127,227,236,.35);color:#BFF0F5}
+#fieldlab .labbtns,#fieldlab .labseg{align-self:start}
+#fieldlab .labbtns .trbtn{flex:1}
+#fieldlab,#fieldlab .labdev{background:#05070a}
+#fieldlab .dextop{background:linear-gradient(rgba(5,7,10,.9),rgba(5,7,10,0))}
+#fieldlab .trtabs{border-color:rgba(54,208,224,.35);background:rgba(8,16,26,.6)}
+#fieldlab .trtabs button{color:#86B8C8}
+#fieldlab .trtabs button[aria-selected="true"]{color:#EAFBFF;border-bottom-color:#36D0E0;text-shadow:0 0 8px rgba(54,208,224,.8)}
+#fieldlab .senhint{color:#86B8C8}
+#fieldlab .labside{border-top-color:rgba(54,208,224,.55);background:linear-gradient(rgba(8,16,26,.9),rgba(4,8,14,.96));box-shadow:0 -10px 40px rgba(54,208,224,.16),inset 0 1px 0 rgba(54,208,224,.25)}
+#fieldlab .labread div{border-color:rgba(54,208,224,.22);background:rgba(54,208,224,.05)}
+#fieldlab .labread span{color:#7FA9BC}
+#fieldlab .labread b{color:#CFF7FF;text-shadow:0 0 8px rgba(54,208,224,.7)}
+#fieldlab .lc{color:#C4E6F0}
+#fieldlab .lc b{color:#CFF7FF}
+#fieldlab .labnote{color:#8FB4C2}
+#fieldlab .labseg{border-color:rgba(54,208,224,.3);background:rgba(54,208,224,.04)}
+#fieldlab .labseg button{color:#9CC4D0}
+#fieldlab .labseg button[aria-pressed="true"]{background:rgba(54,208,224,.28);color:#EAFBFF}
+#fieldlab .trbtn{background:rgba(54,208,224,.78)}
+#fieldlab .trbtn.ghost{background:rgba(54,208,224,.07);border-color:rgba(54,208,224,.35);color:#CFF7FF}
+#fieldlab .labside{max-height:40%}
+#fieldlab .labside{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr);max-height:36%}
+#fieldlab .labside{background:linear-gradient(rgba(8,16,28,.22),rgba(4,10,18,.42));-webkit-backdrop-filter:blur(5px) saturate(1.2);backdrop-filter:blur(5px) saturate(1.2);border-top:1px solid rgba(120,230,245,.45);box-shadow:0 -1px 24px rgba(54,208,224,.18)}
+#fieldlab .labread div{background:transparent;border:0;border-left:1px solid rgba(120,230,245,.35);padding:4px 10px}
+#fieldlab .labread span{color:rgba(150,225,240,.75);text-shadow:0 0 6px rgba(54,208,224,.6)}
+#fieldlab .labread b{color:#E9FDFF;font-size:15px;text-shadow:0 0 4px rgba(160,240,255,.9),0 0 14px rgba(54,208,224,.85),0 0 28px rgba(54,208,224,.45)}
+#fieldlab .lc,#fieldlab .labnote,#fieldlab .lt{color:rgba(205,245,252,.9);text-shadow:0 0 8px rgba(54,208,224,.55)}
+#fieldlab .lc b{color:#E9FDFF;text-shadow:0 0 10px rgba(54,208,224,.9)}
+#fieldlab .labseg{background:transparent;border-color:rgba(120,230,245,.35)}
+#fieldlab .labseg button{background:transparent;color:rgba(190,240,250,.85);text-shadow:0 0 6px rgba(54,208,224,.6)}
+#fieldlab .labseg button[aria-pressed="true"]{background:rgba(54,208,224,.18);color:#fff;text-shadow:0 0 10px rgba(120,230,245,1)}
+#fieldlab .labseg button i{font-style:normal;margin-left:4px;padding:0 4px;border:1px solid rgba(120,230,245,.5);font-size:8.5px}
+#fieldlab .trbtn{background:rgba(54,208,224,.22);border:1px solid rgba(120,230,245,.6);color:#fff;text-shadow:0 0 10px rgba(120,230,245,1);box-shadow:0 0 14px rgba(54,208,224,.3) inset}
+#fieldlab .trbtn.ghost{background:transparent}
+#fieldlab{background:#05070a!important}
+#fieldlab,#fieldlab .labdev{background:#05070a!important}
+#fieldlab{z-index:84!important}
+#fieldlab .labctl{grid-column:1/-1}
+#fieldlab{z-index:84!important}
+#fieldtabs.fbubs{justify-content:center;flex-wrap:nowrap;height:auto!important;gap:6px}
+#fieldtabs .fbub{padding:9px 10px!important}
+#fieldtabs .fbub .g{text-transform:none;letter-spacing:.03em;font-size:11.5px}
+#fieldlab .labctl{grid-column:1/-1}
+#fieldlab .labread,#fieldlab .labnote{grid-column:1/-1}
+#fieldlab .labread{grid-template-columns:repeat(2,minmax(0,1fr))}
+#fieldlab .labread b{font-size:14px;word-break:break-word}
+#fieldlab .flsm{display:block;margin-top:6px;font-size:10.5px;opacity:.7;font-style:italic}
+#fieldlab .labctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:8px 18px}
+#fieldlab .labbtns{min-height:46px}
+#fieldshow{position:absolute;right:max(14px,env(safe-area-inset-right,0px));top:calc(150px + env(safe-area-inset-top,0px));z-index:3;display:flex;flex-direction:column;align-items:flex-end;gap:12px}
+#fieldshow button{color:#CFF7FF;font:inherit;font-size:11px;letter-spacing:.12em;text-transform:uppercase}
+#fieldshow button[aria-pressed="false"]{opacity:.5}
+#fieldlab .labread{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))!important}
+.fzoom{position:absolute;left:50%;margin-left:-62px;top:calc(92px + env(safe-area-inset-top,0px));z-index:6;opacity:0;pointer-events:none;transition:opacity .4s;color:#E6FBFD;font:inherit;cursor:pointer;background:none;border:0}
+.fzoom.show{opacity:1;pointer-events:auto}
+.fzoom .z1{display:block;font-size:12px;letter-spacing:.18em;text-transform:uppercase}
+.fzoom .z2{display:block;margin-top:4px;font-size:11px;letter-spacing:.04em;font-style:italic;opacity:.85}
+</style>
 </body>
 </html>
 <style>
@@ -4758,7 +5069,7 @@ requestAnimationFrame(frame);
 }
 </style>
 <script>
-window.__fieldHidden=(()=>{const cv=document.getElementById("cover"),ids=["dex","train","pollab","senlab","diplab"].map(k=>document.getElementById(k)).filter(Boolean);
+window.__fieldHidden=(()=>{const cv=document.getElementById("cover"),ids=["dex","train","pollab","senlab","diplab","fieldlab"].map(k=>document.getElementById(k)).filter(Boolean);
   return()=>(cv&&!cv.classList.contains("gone"))||ids.some(d=>!d.hidden&&d.classList.contains("on"))||!!document.querySelector(".refs.on,.pdfv");})();
 </script>
 <style>
