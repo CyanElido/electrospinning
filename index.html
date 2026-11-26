@@ -3896,7 +3896,14 @@ function pol3dInit(){const cv=document.getElementById("polcv3");const R=new THRE
   /* needle lead: out through the cap, straight to the one HV supply */
   sc.add(cable([[0,5.5,0],[0,5.8,0],[1.1,5.75,.25],[2.35,4.6,.45],[2.7,3.4,.55],[3.15,1.3,.7],[3.3,.7,.7]],.045));const ledA=box(3.3,.7,0x6ea0f0);
   /* grid lead: no supply of its own. The grid goes to earth through one 100 MΩ resistor; the ion current it collects sets its voltage. Its first part follows the grid height */
-  const rB=resistor(2.45,1.35,.9);sc.add(cable([[2.45,1.0,.9],[2.55,.55,1.0],[2.65,.05,1.1]],.035,new THREE.MeshStandardMaterial({color:0x4caf50,roughness:.5})));const ledB=null;
+  /* the 100 MΩ resistor as built: lead looped through the mesh corner, body taped along the grid edge, the far lead bent up and held by the earth clip */
+  const rG=new THREE.Group(),rb=new THREE.Mesh(new THREE.CylinderGeometry(.052,.052,.46,16),resM);rb.rotation.z=Math.PI/2;rb.position.set(.95,.055,.66);rG.add(rb);
+  const V3=(x,y,z)=>new THREE.Vector3(x,y,z),wl=(a,b)=>{const v=new THREE.Vector3().subVectors(b,a),m=new THREE.Mesh(new THREE.CylinderGeometry(.008,.008,v.length(),6),capM);m.position.copy(a).addScaledVector(v,.5);m.quaternion.setFromUnitVectors(V3(0,1,0),v.clone().normalize());rG.add(m);};
+  wl(V3(.6,.02,.66),V3(.72,.055,.66));wl(V3(1.18,.055,.66),V3(1.42,.055,.66));wl(V3(1.42,.055,.66),V3(1.42,.3,.66));
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(.045,.009,8,20),capM);ring.rotation.x=Math.PI/2;ring.position.set(.56,.012,.66);rG.add(ring);
+  const tape=new THREE.Mesh(new THREE.PlaneGeometry(.2,.16),new THREE.MeshBasicMaterial({color:0x2fbf8f,transparent:true,opacity:.55,side:THREE.DoubleSide,depthWrite:false}));tape.rotation.x=-Math.PI/2;tape.position.set(.95,.014,.66);rG.add(tape);
+  const clip=new THREE.Mesh(new THREE.BoxGeometry(.06,.14,.07),new THREE.MeshStandardMaterial({color:0x9aa3aa,metalness:.8,roughness:.3}));clip.position.set(1.42,.34,.66);rG.add(clip);
+  grid.add(rG);const ledB=null;
   const gLead=new THREE.Group();sc.add(gLead);
   /* earth lead from the ground plate, green and yellow */
   const gyM=new THREE.MeshStandardMaterial({color:0x4caf50,roughness:.5});sc.add(cable([[-1.4,.45,-.6],[-2.0,.42,-.85],[-2.6,.25,-1.05],[-2.9,.05,-1.1]],.035,gyM));
@@ -3906,8 +3913,8 @@ function pol3dInit(){const cv=document.getElementById("polcv3");const R=new THRE
   const tcM=new THREE.MeshStandardMaterial({color:0xd9b23a,roughness:.5});const bead=new THREE.Mesh(new THREE.SphereGeometry(.04,10,8),new THREE.MeshStandardMaterial({color:0x7a5a2a,metalness:.6,roughness:.4}));bead.position.set(1.3,.49,.72);sc.add(bead);
   sc.add(cable([[1.3,.49,.72],[1.75,.5,.95],[2.3,.42,1.2],[2.7,.32,1.35]],.022,tcM));const plug=new THREE.Mesh(new THREE.BoxGeometry(.22,.12,.16),new THREE.MeshStandardMaterial({color:0xe8c13c,roughness:.45}));plug.position.set(2.82,.32,1.4);sc.add(plug);
   const hwL=(txt,x,y,z,s)=>{const l=p3Label(txt,"#D4ECF1");l.scale.set(2.6*(s||.92),.49*(s||.92),1);l.position.set(x,y,z);sc.add(l);return l;};
-  const lRB=hwL("100 MΩ (EW 100MJ) · grid to earth",2.2,2.3,.9),lTC=hwL("K-type thermocouple",3.2,.66,1.45),lE=hwL("earth",-3.25,.18,-1.1,.7),lW=hwL("tungsten rod · clear tubing",1.25,3,0),lPT=hwL("PTFE standoffs",-2.2,.9,.68,.85);
-  const HW={wBand,sheath,gLead,stand,ledA,ledB,lW,lPT,cable,yG:-1};
+  const lRB=hwL("100 MΩ on grid · earth clip",1.6,2.3,.9),lTC=hwL("K-type thermocouple",3.2,.66,1.45),lE=hwL("earth",-3.25,.18,-1.1,.7),lW=hwL("tungsten rod · clear tubing",1.25,3,0),lPT=hwL("PTFE standoffs",-2.2,.9,.68,.85);
+  const HW={lRB,gyM:new THREE.MeshStandardMaterial({color:0x4caf50,roughness:.5}),wBand,sheath,gLead,stand,ledA,ledB,lW,lPT,cable,yG:-1};
   /* corona glow at the tip, its light, and the ion stream */
   const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:glowT,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));sc.add(glow);
   const tipL=new THREE.PointLight(0x6ea0f0,0,3.5);sc.add(tipL);
@@ -3922,8 +3929,8 @@ function pol3dInit(){const cv=document.getElementById("polcv3");const R=new THRE
   Object.assign(P3,{HW,R,sc,cam,oc,hpM,heat,arrows,mOn,mOff,surf,grid,needle,rod,glow,tipL,ions,io,NI,spk,spkL,lN,lG,lP,lS,lG1,lG2,gapL,shG,hdG,glowT,glowI:0,Y:new THREE.Vector3(0,1,0),tv:new THREE.Vector3()});p3MicroInit();}
 /* keeps the hardware in step with the sliders: tubing on the rod, standoffs under the grid, the grid lead, the supply lights */
 function p3HW(S,yG,yT,rl,on){const H=S.HW;if(!H)return;/* bare rod below, blue colour band, then the clear tubing up to the holder */const ex=Math.max(.6,rl*.5),sl=Math.max(.1,rl-ex);H.sheath.scale.y=sl/4;H.sheath.position.y=.5+ex+sl/2;H.wBand.position.y=.5+ex-.02;
-  H.stand.forEach(m=>{m.scale.y=Math.max(.05,yG-.49);m.position.y=(yG+.47)/2;});H.lW.position.set(1.3,yT+1.25,0);H.lPT.position.set(-2.25,.47+(yG-.47)*.35,.9);
-  if(Math.abs(H.yG-yG)>1e-3){H.yG=yG;H.gLead.children.forEach(c=>{c.traverse(o=>{if(o.geometry)o.geometry.dispose();});});H.gLead.clear();H.gLead.add(H.cable([[1.3,yG,.5],[1.85,yG,.62],[2.3,yG+.1,.84],[2.45,1.92,.9],[2.45,1.7,.9]],.04));}
+  H.stand.forEach(m=>{m.scale.y=Math.max(.05,yG-.49);m.position.y=(yG+.47)/2;});H.lW.position.set(1.3,yT+1.25,0);H.lPT.position.set(-2.25,.47+(yG-.47)*.35,.9);H.lRB.position.set(1.55,yG+.66,.9);
+  if(Math.abs(H.yG-yG)>1e-3){H.yG=yG;H.gLead.children.forEach(c=>{c.traverse(o=>{if(o.geometry)o.geometry.dispose();});});H.gLead.clear();H.gLead.add(H.cable([[1.42,yG+.41,.66],[1.75,yG+.55,.8],[2.45,yG*.6+.3,1.05],[2.75,.3,1.2],[2.85,.05,1.25]],.03,H.gyM));}
   const ca=POL.vn>0?0xe57864:0x6ea0f0,cb=POL.vg>0?0xe57864:0x6ea0f0;H.ledA.material.color.setHex(on?ca:0x2a3038);if(H.ledB)H.ledB.material.color.setHex(on&&POL.vg!==0?cb:0x2a3038);}
 function p3Ease(k){return k<0?0:k>1?1:k*k*(3-2*k);}
 function p3Arrow(S,parent,x,y,z,k,sc,box){const g=new THREE.Group(),s=new THREE.Mesh(S.shG,S.mOff),h=new THREE.Mesh(S.hdG,S.mOff);s.position.y=-.03;h.position.y=.14;g.add(s,h);if(box)g.add(new THREE.Mesh(S.lamG,S.lamM));
