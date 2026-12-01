@@ -3809,7 +3809,7 @@ const PCTL=[["vn","Needle voltage",-20,20,.5,v=>(v>0?"+":"")+v.toFixed(1)+" kV"]
   ["T","Hot plate",25,130,1,v=>v+" °C"],["time","Poling time",5,3600,5,v=>v>=60?(v/60).toFixed(v%60?1:0)+" min":v+" s"]];
 function polBuildCtl(){const C=document.getElementById("polctl");C.innerHTML=PCTL.map(([k,l,mi,ma,st])=>'<label class="lc"><span>'+l+'<b id="pv-'+k+'"></b></span><input type="range" data-k="'+k+'" min="'+mi+'" max="'+ma+'" step="'+st+'" value="'+POL[k]+'"></label>').join("")+
   '<label class="lt"><input type="checkbox" data-t="cool" checked><span>Cool to below 50 °C with the field on</span></label><label class="lt"><input type="checkbox" data-t="anneal" checked><span>Short-circuit anneal afterwards (60 °C, 12–24 h)</span></label>'+
-  '<button type="button" class="trbtn ghost" id="polreset">Your set-up · Dec</button>';
+  '<button type="button" class="trbtn ghost" id="polreset">Reset to my set-up</button>';
   C.querySelectorAll("input[type=range]").forEach(x=>x.oninput=()=>{POL[x.dataset.k]=+x.value;polUpd();});
   C.querySelectorAll("input[type=checkbox]").forEach(x=>x.onchange=()=>{POL[x.dataset.t]=x.checked?1:0;polUpd();sfx.tick&&sfx.tick();});
   document.getElementById("polreset").onclick=()=>{Object.assign(POL,{vn:-10,vg:-2,gng:30,gs:10,t:50,T:60,time:1800,cool:1,anneal:1});polBuildCtl();polUpd();};window.__bub&&__bub(document.getElementById("polreset"));}
@@ -3878,7 +3878,7 @@ function p3Fr(x){return x-Math.floor(x);}
 function pol3dInit(){const cv=document.getElementById("polcv3");const R=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:false});R.setPixelRatio(Math.min(2,devicePixelRatio||1));
   const sc=new THREE.Scene();sc.background=new THREE.Color(0x05070a);sc.fog=new THREE.Fog(0x05070a,16,55);
   const cam=new THREE.PerspectiveCamera(32,1,.1,80);cam.position.set(4.9,3.3,7.4);
-  const oc=new THREE.OrbitControls(cam,cv);oc.target.set(0,1.75,0);oc.enableDamping=true;oc.minDistance=3.5;oc.maxDistance=40;oc.maxPolarAngle=Math.PI*.52;oc.enablePan=false;oc.autoRotate=true;oc.autoRotateSpeed=.5;
+  const oc=new THREE.OrbitControls(cam,cv);oc.target.set(0,1.75,0);oc.enableDamping=true;oc.minDistance=3.5;oc.maxDistance=40;oc.minPolarAngle=.02;oc.maxPolarAngle=Math.PI-.02;oc.enablePan=false;oc.autoRotate=true;oc.autoRotateSpeed=.5;
   cv.addEventListener("pointerdown",()=>{oc.autoRotate=false;});
   sc.add(new THREE.AmbientLight(0x8fa6c0,.42));
   const spt=new THREE.SpotLight(0xf2f8ff,1.7,15,.5,.6,1.2);spt.position.set(0,7,0);spt.target.position.set(0,0,0);sc.add(spt,spt.target);
@@ -3898,11 +3898,12 @@ function pol3dInit(){const cv=document.getElementById("polcv3");const R=new THRE
   /* 304 stainless ground plate and the yarn sample on it */
   const gp=new THREE.Mesh(new THREE.BoxGeometry(2.8,.05,1.6),new THREE.MeshStandardMaterial({color:0xb9c0c6,metalness:.85,roughness:.28}));gp.position.y=.445;sc.add(gp);
   const gold=new THREE.MeshStandardMaterial({color:0xe2b93b,roughness:.45,metalness:.25});const smp=new THREE.Group();
-  [-.4,0,.4].forEach((z,j)=>{for(let p=0;p<3;p++){const pts=[];for(let i=0;i<=90;i++){const x=-1.25+2.5*i/90,a=x*8+p*2.094+j;pts.push(new THREE.Vector3(x,Math.sin(a)*.045,z+Math.cos(a)*.045));}
+  [0].forEach((z,j)=>{for(let p=0;p<3;p++){const pts=[];for(let i=0;i<=90;i++){const x=-1.25+2.5*i/90,a=x*8+p*2.094+j;pts.push(new THREE.Vector3(x,Math.sin(a)*.045,z+Math.cos(a)*.045));}
     smp.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),110,.03,6,false),gold));}});smp.position.y=.545;sc.add(smp);
-  /* the yarns as laid today: taped with black tape onto a flat sheet of aluminium foil that rests on the earthed plate */
-  {const fg=new THREE.PlaneGeometry(2.7,1.5,24,14),fp=fg.attributes.position;for(let i=0;i<fp.count;i++)fp.setZ(i,(p3Fr(Math.sin(i*4.1)*512.3)-.5)*.006);fg.computeVertexNormals();const foil=new THREE.Mesh(fg,new THREE.MeshStandardMaterial({color:0xd6dade,metalness:.95,roughness:.38,side:THREE.DoubleSide}));foil.rotation.x=-Math.PI/2;foil.position.y=.474;sc.add(foil);
-   const tpM=new THREE.MeshStandardMaterial({color:0x121417,roughness:.6});[-1.18,1.18].forEach(x=>{const t=new THREE.Mesh(new THREE.BoxGeometry(.22,.035,1.15),tpM);t.position.set(x,.6,0);sc.add(t);});}
+  /* the yarn through a paper frame in an S (over one tab, under the other), on a flat sheet of aluminium foil that rests on the earthed plate */
+  {const fg=new THREE.PlaneGeometry(2.7,1.5,24,14),fp=fg.attributes.position;for(let i=0;i<fp.count;i++)fp.setZ(i,(p3Fr(Math.sin(i*4.1)*512.3)-.5)*.006);fg.computeVertexNormals();const foil=new THREE.Mesh(fg,new THREE.MeshStandardMaterial({color:0xd6dade,metalness:.95,roughness:.38,side:THREE.DoubleSide}));foil.rotation.x=-Math.PI/2;foil.position.y=.474;sc.add(foil);sc.userData.foil=foil;
+   /* each yarn glued in a paper frame, turned yarn-side down onto the foil: the yarn in the window lies on the earthed foil, the card holds its ends */
+   const cdM=new THREE.MeshStandardMaterial({color:0xeee6d2,roughness:.9});const decal=(t,w,h,up)=>{const c=document.createElement("canvas");c.width=512;c.height=Math.round(512*h/w);const x=c.getContext("2d");x.fillStyle="#3b3226";x.font="italic 600 "+Math.round(c.height*.46)+"px Georgia";x.textAlign="center";x.textBaseline="middle";x.fillText(t,256,c.height/2);const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false}));m.rotation.x=up?-Math.PI/2:Math.PI/2;return m;};[0].forEach(z=>{const fg=new THREE.Group();[-1.1,1.1].forEach(x=>{const t=new THREE.Mesh(new THREE.BoxGeometry(.5,.012,1.26),cdM);t.position.set(x,0,z);fg.add(t);});[-.56,.56].forEach(dz=>{const s=new THREE.Mesh(new THREE.BoxGeometry(1.72,.012,.14),cdM);s.position.set(0,0,z+dz);fg.add(s);});fg.position.y=.55;fg.rotation.z=.072;sc.add(fg);});}
   /* dipoles: small arrows through the yarn. Grey and random when unpoled, cyan and lined up when switched */
   const shG=new THREE.CylinderGeometry(.018,.018,.24,6),hdG=new THREE.ConeGeometry(.055,.1,10);
   const mOn=new THREE.MeshBasicMaterial({color:0x7fe3ec}),mOff=new THREE.MeshBasicMaterial({color:0x9aa3aa,transparent:true,opacity:.75});const arrows=[];
@@ -3950,6 +3951,28 @@ function pol3dInit(){const cv=document.getElementById("polcv3");const R=new THRE
   sc.add(cable([[1.3,.49,.72],[1.75,.5,.95],[2.3,.42,1.2],[2.7,.32,1.35]],.022,tcM));const plug=new THREE.Mesh(new THREE.BoxGeometry(.22,.12,.16),new THREE.MeshStandardMaterial({color:0xe8c13c,roughness:.45}));plug.position.set(2.82,.32,1.4);sc.add(plug);
   const hwL=(txt,x,y,z,s)=>{const l=p3Label(txt,"#D4ECF1");l.scale.set(2.6*(s||.92),.49*(s||.92),1);l.position.set(x,y,z);sc.add(l);return l;};
   const lRB=hwL("100 MΩ on grid · earth clip",1.6,2.3,.9),lTC=hwL("K-type thermocouple",3.2,.66,1.45),lE=hwL("earth",-3.25,.18,-1.1,.7),lW=hwL("tungsten rod · clear tubing",1.25,3,0),lPT=hwL("bottle-cap spacers",-2.2,.9,.68,.85);
+  /* after poling: the two silver strips and their pads, shown on demand. The needle side faces up here (frame turned yarn-side down),
+     so the needle-side strip is the one you see from above; swing underneath to see the foil-side strip. */
+  const eG=new THREE.Group();eG.visible=false;sc.add(eG);
+  const eA={};{const agM=new THREE.MeshStandardMaterial({color:0xaeb2b5,metalness:.55,roughness:.5,emissive:0x15181a}),cuM=new THREE.MeshStandardMaterial({color:0xd0824a,metalness:.85,roughness:.3,emissive:0x2a1206});
+   /* each strip grows from one end, as the brush lays it down */
+   const arc=top=>{const th=Math.PI*1.5,g=new THREE.CylinderGeometry(.088,.088,1.7,24,1,true,th-.85,1.7);g.translate(0,.85,0);const m=new THREE.Mesh(g,agM);m.rotation.z=top?-Math.PI/2:Math.PI/2;m.position.set(top?-.85:.85,.545,0);m.scale.y=.001;eG.add(m);return m;};
+   eA.sT=arc(1);eA.sB=arc(0);
+   eA.pads=[[-.95,.492],[.95,.607]].map(([x,y])=>{const p=new THREE.Mesh(new THREE.BoxGeometry(.2,.01,.24),cuM);p.position.set(x,y,.38);p.rotation.z=.072;p.visible=false;eG.add(p);return p;});
+   const tb=(pts,r,m)=>{const o=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p=>new THREE.Vector3(p[0],p[1],p[2]))),20,r,6,false),m);o.visible=false;eG.add(o);return o;};
+   eA.bA=tb([[-.85,.63,0],[-.9,.58,.15],[-.95,.5,.32]],.016,agM);eA.bB=tb([[.85,.46,0],[.9,.52,.15],[.95,.6,.32]],.016,agM);
+   /* a fine paint brush: wooden handle, metal ferrule, a pointed tip loaded with silver paste */
+   const br=new THREE.Group();const hd=new THREE.Mesh(new THREE.CylinderGeometry(.028,.04,.95,12),new THREE.MeshStandardMaterial({color:0x8a5a34,roughness:.6}));hd.position.y=.66;br.add(hd);
+   const fe=new THREE.Mesh(new THREE.CylinderGeometry(.044,.03,.15,12),new THREE.MeshStandardMaterial({color:0x2b2f33,metalness:.7,roughness:.3}));fe.position.y=.12;br.add(fe);
+   const tip=new THREE.Mesh(new THREE.ConeGeometry(.044,.17,12),new THREE.MeshStandardMaterial({color:0x9a9fa3,metalness:.4,roughness:.55}));tip.rotation.x=Math.PI;tip.position.y=-.035;br.add(tip);
+   br.visible=false;eG.add(br);eA.br=br;
+   const sm=k=>k<=0?0:k>=1?1:k*k*(3-2*k);
+   eA.f=now=>{const t=(now-eA.t0)/1000,k1=sm(t/1.1),k2=sm((t-1.45)/1.1);eA.sT.scale.y=Math.max(.001,k1);eA.sB.scale.y=Math.max(.001,k2);
+     eA.bA.visible=eA.pads[0].visible=lEN.visible=t>1.15;eA.bB.visible=eA.pads[1].visible=lEF.visible=t>2.6;
+     br.visible=t<1.12||(t>1.4&&t<2.6);const w=Math.sin(t*22)*.02;
+     if(t<1.25){br.position.set(-.85+1.7*k1,.75+w,0);br.rotation.set(0,.3,-.38);}else{br.position.set(.85-1.7*k2,.34-w,0);br.rotation.set(0,-.3,Math.PI-.38);}
+     if(t>2.8){eA.t0=0;br.visible=false;}};}
+  const lEN=hwL("needle-side strip → pad A on top",0,1.08,.25,.72),lEF=hwL("foil-side strip → pad B underneath",0,.2,.6,.66);lEN.visible=lEF.visible=false;hwL("paper frame · yarn through it in an S",2.7,1.2,.2,.78);
   const HW={lRB,gyM:new THREE.MeshStandardMaterial({color:0x4caf50,roughness:.5}),wBand,sheath,gLead,stand,ledA,ledB,lW,lPT,cable,yG:-1};
   /* corona glow at the tip, its light, and the ion stream */
   const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:glowT,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));sc.add(glow);
@@ -3962,7 +3985,7 @@ function pol3dInit(){const cv=document.getElementById("polcv3");const R=new THRE
   /* labels */
   const lN=p3Label(""),lG=p3Label(""),lP=p3Label(""),lS=p3Label("","#E8C13C"),lG1=p3Label("","#7FE3EC"),lG2=p3Label("","#7FE3EC");lG1.scale.set(1.3,.24,1);lG2.scale.set(1.3,.24,1);sc.add(lN,lG,lP,lS,lG1,lG2);
   const gapL=new THREE.LineSegments(new THREE.BufferGeometry().setAttribute("position",new THREE.BufferAttribute(new Float32Array(30),3)),new THREE.LineBasicMaterial({color:0x7fe3ec,transparent:true,opacity:.6}));sc.add(gapL);
-  Object.assign(P3,{HW,R,sc,cam,oc,hpM,heat,arrows,mOn,mOff,surf,grid,needle,rod,glow,tipL,ions,io,NI,spk,spkL,lN,lG,lP,lS,lG1,lG2,gapL,shG,hdG,glowT,glowI:0,Y:new THREE.Vector3(0,1,0),tv:new THREE.Vector3()});p3MicroInit();}
+  eG.visible=!!window.__polE;lEN.visible=lEF.visible=false;window.__polElec=on=>{eG.visible=on;oc.autoRotate=false;lEN.visible=lEF.visible=false;if(on){eA.t0=performance.now();eA.sT.scale.y=eA.sB.scale.y=.001;[eA.bA,eA.bB].concat(eA.pads).forEach(o=>{o.visible=false;});}else{eA.t0=0;eA.br.visible=false;}};if(window.__polE)eA.t0=performance.now();Object.assign(P3,{eA,eG,lEN,lEF,under:[floor,pg,ped,hp,gp,heat],HW,R,sc,cam,oc,hpM,heat,arrows,mOn,mOff,surf,grid,needle,rod,glow,tipL,ions,io,NI,spk,spkL,lN,lG,lP,lS,lG1,lG2,gapL,shG,hdG,glowT,glowI:0,Y:new THREE.Vector3(0,1,0),tv:new THREE.Vector3()});p3MicroInit();}
 /* keeps the hardware in step with the sliders: tubing on the rod, standoffs under the grid, the grid lead, the supply lights */
 function p3HW(S,yG,yT,rl,on){const H=S.HW;if(!H)return;/* bare rod below, blue colour band, then the clear tubing up to the holder */const ex=Math.max(.6,rl*.5),sl=Math.max(.1,rl-ex);H.sheath.scale.y=sl/4;H.sheath.position.y=.5+ex+sl/2;H.wBand.position.y=.5+ex-.02;
   H.stand.forEach(m=>{m.scale.y=Math.max(.05,yG-.49);m.position.y=(yG+.47)/2;});H.lW.position.set(1.3,yT+1.25,0);H.lPT.position.set(-1.85,.47+(yG-.47)*.35,.9);H.lRB.position.set(1.55,yG+.66,.9);
@@ -4053,8 +4076,10 @@ function pol3d(t,Tnow,fieldOn,m){if(!P3.R)pol3dInit();const S=P3,cv=document.get
       p3Text(S.lG1,POL.gng+" mm");S.lG1.position.set(X+.62,(yT+yG)/2,0);p3Text(S.lG2,POL.gs+" mm");S.lG2.position.set(X+.62,(yG+yS)/2,0);}
     p3Text(S.lN,"needle "+(POL.vn>0?"+":"")+POL.vn.toFixed(1)+" kV");S.lN.position.set(-1.25,yT+.32,0);
     p3Text(S.lG,"grid "+(POL.vg>0?"+":"")+POL.vg.toFixed(1)+" kV · 316L mesh");S.lG.position.set(-.55,yG+.24,.9);
-    p3Text(S.lP,"hot plate "+Tnow.toFixed(0)+" °C");S.lP.position.set(-.7,.62,1.85);
+    p3Text(S.lP,"hot plate "+Tnow.toFixed(0)+" °C"+(Math.abs(Tnow-POL.T)>1?" · set "+POL.T+" °C":""));S.lP.position.set(-.7,.62,1.85);
     p3Text(S.lS,"sample "+POL.t+" µm · "+Math.round(a*100)+"% aligned");S.lS.position.set(.75,.36,1.75);
+    if(S.eA&&S.eA.t0)S.eA.f(performance.now());
+    {const lo=cam.position.y<.42;S.under.forEach(o=>{o.visible=!lo;});if(S.sc.userData.foil)S.sc.userData.foil.visible=!lo;}
     oc.update();S.R.render(S.sc,cam);return;}
   /* zoomed level */
   const M=S.G[S.cur];
@@ -4756,7 +4781,7 @@ addEventListener("keydown",e=>{if(e.key!=="Escape")return;if(!document.getElemen
 
 function openPol(from){const d=document.getElementById("pollab");d.dataset.from=from||"field";d.hidden=false;requestAnimationFrame(()=>d.classList.add("on"));
   if(!d._built){d._built=1;polBuildCtl();document.getElementById("polplay").onclick=polPlay;
-    {const ct=document.querySelector("#polzoom button[data-z=cut]"),st=document.querySelector("#pollab .labstage");if(ct&&st){setTimeout(()=>{st.appendChild(ct);ct.classList.add("cutchip");},0);}}document.getElementById("polnote").textContent="Corona triode: the needle sprays ions, the grid sets the surface potential, and the field across the sample switches β-phase dipoles once it beats the coercive field. Heat lowers the coercive field and speeds switching; cooling with the field on freezes the order. The set-up: a round-ended tungsten rod, bare at the lower end and sleeved in clear tubing above, so corona forms around its rounded tip, one HV supply on the needle only, with the grid earthed through a 100 MΩ resistor: the ion current the grid collects flows through it and sets the grid voltage (V = I × R, so 2 kV takes about 20 µA), a 316L mesh grid held flat about 10 mm above the yarns on four polypropylene bottle caps, and the yarns taped onto flat aluminium foil lying on the earthed 304 plate. The needle sits about 30 mm above the grid, over the middle of the yarns. Hot plate at 60 °C, checked on the plate surface with a thermocouple. Hold for 30 min, then switch the heat off and keep the field on until the plate is below 40 °C. Values are illustrative, built from typical PVDF figures (coercive field ~50 MV/m, dense poled film d₃₁ ~22 pC/N), and will be replaced by your measurements.";
+    {const ct=document.querySelector("#polzoom button[data-z=cut]"),st=document.querySelector("#pollab .labstage");if(ct&&st){setTimeout(()=>{st.appendChild(ct);ct.classList.add("cutchip");},0);}}document.getElementById("polnote").textContent="Corona triode: the needle sprays ions, the grid sets the surface potential, and the field across the sample switches β-phase dipoles once it beats the coercive field. Heat lowers the coercive field and speeds switching; cooling with the field on freezes the order. The set-up: a round-ended tungsten rod, bare at the lower end and sleeved in clear tubing above, so corona forms around its rounded tip, one HV supply on the needle only, with the grid earthed through a 100 MΩ resistor: the ion current the grid collects flows through it and sets the grid voltage (V = I × R, so 2 kV takes about 20 µA), a 316L mesh grid held flat about 10 mm above the yarns on four polypropylene bottle caps, and the yarn glued through a paper frame in an S, over one tab and under the other, laid on flat aluminium foil on the earthed 304 plate so the yarn in the window touches the foil. The same frame later goes on the Instron for d₃₁. The needle sits about 30 mm above the grid, over the middle of the yarns. Hot plate at 60 °C, checked on the plate surface with a thermocouple. Hold for 30 min, then switch the heat off and keep the field on until the plate is below 40 °C. Values are illustrative, built from typical PVDF figures (coercive field ~50 MV/m, dense poled film d₃₁ ~22 pC/N), and will be replaced by your measurements.";
     document.querySelectorAll("#polzoom button").forEach(b=>b.onclick=()=>{if(b.dataset.z==="dip"){const st=POL.a>.25?2:1,pl=document.getElementById("pollab");window.__polFrom=pl.dataset.from;pl.dataset.from="field";if(window.__tipLabClear)__tipLabClear();window.__openDipoles(innerWidth/2,innerHeight/2,st,"pol");setTimeout(()=>closeLab("pollab"),450);return;}if(b.dataset.z==="cut"){if(window.__hapt)__hapt("tap");POL.cut=POL.cut?0:1;b.setAttribute("aria-pressed",String(!!POL.cut));sfx.tick&&sfx.tick();return;}POL.z=b.dataset.z;try{b.scrollIntoView({inline:"center",block:"nearest",behavior:"smooth"});}catch(_){}{const ct=document.querySelector("#pollab button[data-z=cut]");if(ct)ct.style.display=POL.z==="chamber"?"none":"";}document.querySelectorAll("#polzoom button:not([data-z=cut])").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));sfx.tick&&sfx.tick();});}
   polUpd();if(!polRaf)polRaf=requestAnimationFrame(polDraw);
   vToggle(document.getElementById("polplay"),"HV · poling sequence",()=>!!POL.sw,on=>{POL.sw=on?1:0;if(on)polPlay();else seq=null;},()=>POL.sw?(seq?"running":"complete · flip off to reset"):"standby");}
@@ -4774,7 +4799,7 @@ function senBuild(){const C=document.getElementById("senctl");C.innerHTML=SCTL.m
 function senText(){SCTL.forEach(([k,,,,,f])=>{const e=document.getElementById("sv-"+k);if(e)e.textContent=f(SEN[k]);});
   const d=SEN.m==="31",A=senA(),coef=d?(22*A).toFixed(1)+" pC/N":(-30*A).toFixed(1)+" pC/N",tau=1e9*SEN.Cf*1e-9;
   if(SEN._tm!==SEN.m){SEN._tm=SEN.m;document.getElementById("senmode").textContent=d?"d₃₁ mode":"d₃₃ mode";document.getElementById("senhint").textContent=d?"Drag the sample sideways to stretch along 1 · drag elsewhere to turn":"Press the sample and drag down to squeeze along 3 · drag elsewhere to turn";
-  document.getElementById("sennote").innerHTML=d?"<b>d₃₁</b>: force along 1 (the stretch or fibre axis), charge collected on the faces normal to 3 (the poling axis). Q = d₃₁ · F · L / t, so a long, thin sample gives a large charge from a small force. This is the mode of your Instron method. The yarn sits in a paper frame: the grips hold the card, the side strips are cut, and silver strips on the top and bottom faces carry the charge to pads A and B.":
+  document.getElementById("sennote").innerHTML=d?"<b>d₃₁</b>: force along 1 (the stretch or fibre axis), charge collected on the faces normal to 3 (the poling axis). Q = d₃₁ · F · L / t, so a long, thin sample gives a large charge from a small force. This is the mode of your Instron method. The yarn sits in a paper frame: the grips hold the card, the side strips are cut, and silver strips on the top and bottom faces carry the charge to pads A and B. The yarn runs through the card in an S, over the left tab and under the right one, so the top strip meets pad A on top and the bottom strip meets pad B underneath. The top strip is on the needle side. Swing the view underneath to see pad B.":
     "<b>d₃₃</b>: force along 3, the same axis as poling, onto the same electrode faces. Q = d₃₃ · F, with no geometry gain, so the signal is much smaller. For PVDF d₃₃ is negative: squeezing gives charge of the opposite sign to stretching.";}
   const _r=document.getElementById("senread"),_h=[["Coefficient",(d?"d₃₁ ≈ ":"d₃₃ ≈ ")+coef],["Force",SEN.Fv.toFixed(2)+" N"],["Charge Q",fmtQ(SEN.Q)],["Amplifier out · −Q/Cf",fmtV(SEN.V)],["Time constant Rf·Cf",tau.toFixed(1)+" s (Rf 1 GΩ)"],["Material",SEN.mat==="film"?"dense poled film (typical)":"your yarn: "+(POL.a*100).toFixed(0)+"% aligned × 0.35 fill (assumed)"]].concat(SEN.mat!=="film"&&SEN.m==="31"?[["Twist angle θ",(M.ang||0).toFixed(0)+"° · strain along fibres × cos²θ = "+senTw().toFixed(2)]]:[])
     .map(([k,v])=>'<div><span>'+k+'</span><b>'+v+'</b></div>').join("");if(_r._h!==_h){_r._h=_h;_r.innerHTML=_h;}}
@@ -4854,26 +4879,31 @@ function sen3dInit(){const cv=document.getElementById("sencv");const R=new THREE
   /* d31 on a single yarn, as done on the Instron: the yarn in a paper frame. The grips hold the card tabs, the side strips are cut,
      one silver strip runs along the face that looked at the needle and one along the face that lay on the foil, the sides stay bare.
      Pad A (front of the left tab) takes the top strip; a fine wire through the window takes the bottom strip to pad B (front of the right tab). */
-  const card=new THREE.MeshStandardMaterial({color:0xeee6d2,roughness:.9}),cu=new THREE.MeshStandardMaterial({color:0xd0824a,metalness:.85,roughness:.3,emissive:0x2a1206}),agM=new THREE.MeshStandardMaterial({color:0xe9eef1,metalness:.45,roughness:.3,emissive:0x4a5a62});
+  const card=new THREE.MeshStandardMaterial({color:0xeee6d2,roughness:.9}),cu=new THREE.MeshStandardMaterial({color:0xd0824a,metalness:.85,roughness:.3,emissive:0x2a1206}),agM=new THREE.MeshStandardMaterial({color:0xaeb2b5,metalness:.55,roughness:.5,emissive:0x262a2d});
   const lbl=t2=>{const c=document.createElement("canvas");c.width=c.height=64;const x=c.getContext("2d");x.fillStyle="#ffd9b8";x.font="bold 44px Georgia";x.textAlign="center";x.textBaseline="middle";x.fillText(t2,32,34);const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false}));s.scale.set(.22,.22,1);return s;};
   const tube=(pts,r,m)=>new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p=>new THREE.Vector3(p[0],p[1],p[2]))),24,r,6,false),m);
+  const decal=(t,w,h,up)=>{const c=document.createElement("canvas");c.width=512;c.height=Math.round(512*h/w);const x=c.getContext("2d");x.fillStyle="#3b3226";x.font="italic 600 "+Math.round(c.height*.46)+"px Georgia";x.textAlign="center";x.textBaseline="middle";x.fillText(t,256,c.height/2);const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false}));m.rotation.x=up?-Math.PI/2:Math.PI/2;return m;};
   const fr=[-1,1].map(s=>{const g=new THREE.Group();g.add(new THREE.Mesh(new THREE.BoxGeometry(.65,.02,1.05),card));
     [-.47,.47].forEach(z=>{const st=new THREE.Mesh(new THREE.BoxGeometry(.16,.02,.1),card);st.position.set(-s*.4,0,z);g.add(st);});
-    const pad=new THREE.Mesh(new THREE.BoxGeometry(.17,.012,.22),cu);pad.position.set(-s*.2,.016,.32);g.add(pad);
-    const tag=lbl(s<0?"A":"B");tag.position.set(-s*.2,.18,.32);g.add(tag);
+    const pad=new THREE.Mesh(new THREE.BoxGeometry(.17,.012,.22),cu);pad.position.set(-s*.2,s<0?.016:-.016,.32);g.add(pad);
+    const tag=lbl(s<0?"A":"B");tag.position.set(-s*.2,s<0?.18:-.2,.32);g.add(tag);
+    /* the yarn runs through the card in an S: over the left tab, under the right one */
     if(s<0)g.add(tube([[.33,.25,0],[.24,.15,.1],[.14,.04,.24],[.12,.02,.32]],.022,agM));
-    else{g.add(tube([[-.33,.005,0],[-.34,-.08,.08],[-.3,-.05,.22],[-.22,.02,.32]],.007,cu));}
-    g.position.set(s*1.525,-.125,0);sg.add(g);return g;});
+    else g.add(tube([[-.33,-.25,0],[-.29,-.17,.1],[-.23,-.06,.24],[-.2,-.03,.32]],.022,agM));
+    g.position.set(s*1.525,s<0?-.125:.125,0);sg.add(g);return g;});
   const strip=(top)=>{const th=top?Math.PI*1.5:Math.PI*.5,m=new THREE.Mesh(new THREE.CylinderGeometry(.128,.128,2.4,24,1,true,th-.85,1.7),agM);m.rotation.z=-Math.PI/2;sg.add(m);return m;};
   const sT=strip(1),sB=strip(0);
-  const fc1=new THREE.CatmullRomCurve3([[1.3,1.39,.32],[1.55,.95,.6],[2.3,.7,.5],[3.1,1.1,0],[3.2,1.5,0]].map(p=>new THREE.Vector3(p[0],p[1],p[2])));
+  /* which face each strip sits on: during poling the yarn lay with its needle side against the card, so on the Instron the needle side faces down */
+  const wl=(t,c2)=>{const c=document.createElement("canvas");c.width=512;c.height=96;const x=c.getContext("2d");x.fillStyle=c2;x.font="600 38px Georgia";x.textAlign="center";x.textBaseline="middle";x.fillText(t,256,50);const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false}));sp.scale.set(1.1,.21,1);return sp;};
+  const sTl=wl("top strip · needle side → A","#e9eef1"),sBl=wl("bottom strip · foil side → B","#e9eef1");sTl.position.set(-.55,.46,0);sBl.position.set(-.55,-.46,0);sg.add(sTl,sBl);
+  const fc1=new THREE.CatmullRomCurve3([[1.32,1.6,.32],[1.55,1.05,.6],[2.3,.7,.5],[3.1,1.1,0],[3.2,1.5,0]].map(p=>new THREE.Vector3(p[0],p[1],p[2])));
   const fc2=new THREE.CatmullRomCurve3([[-1.3,1.39,.32],[-1.45,1.9,.75],[0,2.45,.9],[2.4,2.3,.4],[3.15,1.9,0],[3.2,1.55,0]].map(p=>new THREE.Vector3(p[0],p[1],p[2])));
   const fw1=new THREE.Mesh(new THREE.TubeGeometry(fc1,64,.012,6,false),w1.material),fw2=new THREE.Mesh(new THREE.TubeGeometry(fc2,64,.012,6,false),w2.material);sc.add(fw1,fw2);
   const eTex=(()=>{const c=document.createElement("canvas");c.width=c.height=32;const x=c.getContext("2d");const g2=x.createRadialGradient(16,16,0,16,16,16);g2.addColorStop(0,"rgba(200,235,255,1)");g2.addColorStop(1,"rgba(120,180,255,0)");x.fillStyle=g2;x.fillRect(0,0,32,32);return new THREE.CanvasTexture(c);})();
   const elec=[];for(let i=0;i<40;i++){const e=new THREE.Sprite(new THREE.SpriteMaterial({map:eTex,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));e.scale.set(.12,.12,1);e.visible=false;sc.add(e);elec.push({e,s:0,on:false,dir:1});}
   const dust=new THREE.Points(new THREE.BufferGeometry().setAttribute("position",new THREE.Float32BufferAttribute(Array.from({length:240},(_,i)=>i%3===1?.3+Math.random()*4:(Math.random()-.5)*2.4),3)),
     new THREE.PointsMaterial({color:0xe8f6ff,size:.025,transparent:true,opacity:.5,depthWrite:false}));sc.add(dust);
-  Object.assign(S3,{under:[floor,grid,ped,pool],R,sc,cam,oc,sg,yarn,band,eT,eB,anvil,grips,platen,charges,texP,texN,elec,curve,curve0:curve,fc1,fr,sT,sB,w1,w2,fw1,fw2,dust,ray:new THREE.Raycaster(),v2:new THREE.Vector2()});
+  Object.assign(S3,{under:[floor,grid,ped,pool],R,sc,cam,oc,sg,yarn,band,eT,eB,anvil,grips,platen,charges,texP,texN,elec,curve,curve0:curve,fc1,fr,sT,sB,sTl,sBl,w1,w2,fw1,fw2,dust,ray:new THREE.Raycaster(),v2:new THREE.Vector2()});
   cv.addEventListener("pointerdown",e=>{const b=cv.getBoundingClientRect();S3.v2.set((e.clientX-b.left)/b.width*2-1,-(e.clientY-b.top)/b.height*2+1);S3.ray.setFromCamera(S3.v2,cam);
     if(S3.ray.intersectObject(sg,true).length){SEN.drag={x:e.clientX,y:e.clientY};SEN.auto=0;oc.enabled=false;oc.autoRotate=false;try{cv.setPointerCapture(e.pointerId);}catch(_){}e.stopImmediatePropagation();}},{capture:true});
   cv.addEventListener("pointermove",e=>{if(!SEN.drag)return;const W=cv.clientWidth,H=cv.clientHeight;if(SEN.m==="31")SEN.F=clamp(Math.abs(e.clientX-SEN.drag.x)/(W*.3)*5,0,5);else{const dy=e.clientY-SEN.drag.y,g=H*.06;SEN.gap=clamp(1-dy/g,0,1);SEN.F=clamp((dy-g)/(H*.25)*12,0,12);}});
@@ -4890,7 +4920,7 @@ function senDraw(t){{const w=document.querySelector("#senlab .vtog");if(w&&w._sy
   /* deformation: stretch along 1 thins 2 and 3 (Poisson ~0.35); press along 3 squashes and spreads */
   const ex=d31?F*.035:F*.008,ey=d31?-F*.012:-F*.03;const sx=1+ex,syy=1+ey,sz2=1+(d31?-F*.012:F*.012);
   [S3.yarn,S3.band].forEach(o=>o.scale.set(sx,syy,sz2));S3.eT.scale.set(sx,1,sz2);S3.eB.scale.set(sx,1,sz2);S3.eT.position.y=.12*syy;S3.eB.position.y=-.12*syy;S3.anvil.visible=!d31;S3.anvil.position.y=-.12*syy-.1;S3.eB.material.opacity=yarnOn?1:.22;
-  S3.grips.forEach((g,i)=>{g.visible=d31;g.position.x=(i?1:-1)*1.62*sx;});{const fOn=d31&&yarnOn;S3.fr.forEach((g,i)=>{g.visible=fOn;g.position.x=(i?1:-1)*1.525*sx;});[S3.sT,S3.sB].forEach(m=>{m.visible=fOn;m.scale.set(1,sx,1);});S3.sT.position.y=.0;S3.eT.visible=S3.eB.visible=!fOn;S3.w1.visible=S3.w2.visible=!fOn;S3.fw1.visible=S3.fw2.visible=fOn;S3.curve=fOn?S3.fc1:S3.curve0;}S3.platen.visible=!d31;S3.platen.position.y=.12*syy+.088+(d31?0:.45*SEN.gapV);
+  S3.grips.forEach((g,i)=>{g.visible=d31;g.position.x=(i?1:-1)*1.62*sx;});{const fOn=d31&&yarnOn;S3.fr.forEach((g,i)=>{g.visible=fOn;g.position.x=(i?1:-1)*1.525*sx;});[S3.sT,S3.sB].forEach(m=>{m.visible=fOn;m.scale.set(1,sx,1);});S3.sTl.visible=S3.sBl.visible=fOn;S3.sT.position.y=.0;S3.eT.visible=S3.eB.visible=!fOn;S3.w1.visible=S3.w2.visible=!fOn;S3.fw1.visible=S3.fw2.visible=fOn;S3.curve=fOn?S3.fc1:S3.curve0;}S3.platen.visible=!d31;S3.platen.position.y=.12*syy+.088+(d31?0:.45*SEN.gapV);
   S3.sg.position.y=1.5+Math.sin(ts*1.1)*.03;
   const qa=clamp(Math.abs(SEN.Q)/Math.max(1e-15,Math.abs(senQ(d31?3:8))),0,1),qs=Math.sign(SEN.Q)||1;
   S3.charges.forEach((c,i)=>{const top=c.userData.s>0;c.material.map=(top?qs>0:qs<0)?S3.texP:S3.texN;c.material.opacity=qa;c.position.x=(-1.1+2.2*(Math.floor(i/2))/9)*sx;c.position.y=c.userData.s*(.3*syy+.02*Math.sin(ts*3+i));});
@@ -5669,6 +5699,47 @@ requestAnimationFrame(frame);
 .tcprof .tcpd small{display:block;margin-top:3px;color:#8A9AA0;font-size:11px}
 .bub.one .in b{white-space:nowrap;font-size:12.5px!important;letter-spacing:0}
 </style>
+<style>
+/* computer: no live frosted glass in the sample library. The field behind is paused, and stacked backdrop blurs made the cards flicker and the opening stutter */
+@media (min-width:700px){
+  .dex,.train{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background:rgba(10,12,15,.8)!important}
+  .dex .dexdev,.dex .dextop,.dex .dexbar,.dex .dcard.top,.dex .dcard.back{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+  .dex .dcard.top{background:linear-gradient(160deg,rgba(52,56,62,.94),rgba(22,24,28,.97))!important}
+  .dex .dcard.back{background:linear-gradient(160deg,rgba(52,56,62,.78),rgba(22,24,28,.84))!important}
+  /* the side panels kept repainting under the library and showed through as flicker: hide them while it is open */
+  body:has(#dex.on) .panel,body:has(#dex:not([hidden])) .panel{visibility:hidden!important}
+}
+/* poling lab: the electrode bubble floats over the chamber */
+#pollab .pelec{position:absolute;left:calc(22px + env(safe-area-inset-left,0px));top:118px;z-index:7;width:108px;height:108px;padding:0;border-radius:50%;cursor:pointer;
+  font:italic 600 14px/1.15 Georgia,"Times New Roman",serif;color:#eaf6f8;background:rgba(47,196,212,.12);border:1px solid rgba(159,233,242,.4);animation:pelf 4.6s ease-in-out infinite}
+#pollab .pelec{touch-action:none;user-select:none;-webkit-user-select:none}
+#pollab .pelec.drag{animation:none;cursor:grabbing;scale:1.06}
+#pollab .pelec.on{background:rgba(233,190,120,.16);border-color:rgba(240,206,150,.5)}
+#pollab .pelec .g{text-transform:none!important;letter-spacing:.02em!important}
+@keyframes pelf{0%,100%{translate:0 0}50%{translate:0 -9px}}
+/* computer and iPad: sit the bubble against the chamber, overlapping its left edge */
+@media (min-width:700px){#pollab .pelec{left:calc(50% - min(24vw,290px));top:clamp(150px,31%,300px)}}
+@media (max-width:699px){#pollab .pelec{width:84px;height:84px;font-size:12px;top:96px;left:calc(12px + env(safe-area-inset-left,0px))}}
+@media (prefers-reduced-motion:reduce){#pollab .pelec{animation:none}}
+</style>
+<script>
+(function(){const st=document.querySelector("#pollab .labstage");if(!st)return;const b=document.createElement("button");b.type="button";b.id="polelec";b.className="pelec";b.setAttribute("aria-pressed","false");b.textContent="+ electrodes";st.appendChild(b);
+  const lab=()=>window.__polE?"− electrodes":"+ electrodes";
+  const set=()=>{const g=b.querySelector(".g");(g||b).textContent=lab();b.classList.toggle("on",!!window.__polE);b.setAttribute("aria-pressed",String(!!window.__polE));};
+  let moved=false;
+  b.onclick=e=>{if(moved){moved=false;return;}window.__polE=!window.__polE;if(window.__polElec)__polElec(!!window.__polE);set();try{sfx.pop&&sfx.pop();}catch(_){}if(window.__hapt)__hapt(12);};
+  /* drag it anywhere over the chamber, like the bubble on the cover; a short press still toggles */
+  let dn=null;
+  b.addEventListener("pointerdown",e=>{const r=b.getBoundingClientRect(),sr=st.getBoundingClientRect();dn={x:e.clientX,y:e.clientY,l:r.left-sr.left,t:r.top-sr.top,sr};moved=false;try{b.setPointerCapture(e.pointerId);}catch(_){}e.stopPropagation();});
+  b.addEventListener("pointermove",e=>{if(!dn)return;const dx=e.clientX-dn.x,dy=e.clientY-dn.y;if(!moved&&Math.hypot(dx,dy)<7)return;moved=true;b.classList.add("drag");
+    const w=b.offsetWidth,h=b.offsetHeight,L=Math.max(4,Math.min(dn.sr.width-w-4,dn.l+dx)),T=Math.max(4,Math.min(dn.sr.height-h-4,dn.t+dy));b.style.left=L+"px";b.style.top=T+"px";e.stopPropagation();});
+  const up=()=>{if(!dn)return;dn=null;b.classList.remove("drag");if(moved)setTimeout(()=>{moved=false;},250);};
+  b.addEventListener("pointerup",up);b.addEventListener("pointercancel",up);
+  /* zooming with the wheel or a pinch over the bubble zooms the chamber, never the page, so the bubble keeps its size */
+  b.addEventListener("wheel",e=>{e.preventDefault();const cv=st.querySelector("canvas");if(cv)cv.dispatchEvent(new WheelEvent("wheel",{deltaX:e.deltaX,deltaY:e.deltaY,deltaMode:e.deltaMode,ctrlKey:e.ctrlKey,clientX:e.clientX,clientY:e.clientY,bubbles:true,cancelable:true}));},{passive:false});
+  ["gesturestart","gesturechange"].forEach(t=>b.addEventListener(t,e=>e.preventDefault()));
+  if(window.__bub)__bub(b);set();})();
+</script>
 </body>
 </html>
 <style>
