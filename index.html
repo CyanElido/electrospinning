@@ -5,6 +5,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Funnel Collector System 2026AW</title>
+<meta name="claude:search" content="An interactive 3D simulator of a funnel-collector electrospinning rig for nanofibre yarn, with labs for safety training, corona poling, characterisation and piezoelectric sensing. Visitors tap floating soap-bubble menus, orbit 3D scenes and move sliders to see how settings change the yarn. Dark lab look with iridescent bubbles; a teaching and exhibition app.">
 <meta name="theme-color" content="#1B1C1E">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -3785,16 +3786,18 @@ window.__openDipoles=(sx,sy,stage,from)=>{sfx.wind&&sfx.wind(1);openDipLab(from|
 
 
 /* ===================== Corona poling lab ===================== */
-const POL={vn:-10,vg:-2,gng:30,gs:10,t:50,T:60,time:1800,cool:1,anneal:1,a:0,aLive:0,surf:0,z:"chamber",view:"3d",cut:0};
+const POL={vn:10,vg:2,gng:10,gs:10,t:50,T:60,time:1800,cool:1,anneal:1,a:0,aLive:0,surf:0,z:"chamber",view:"3d",cut:0};
 window.POL=POL;
 const BETA=.72; // beta fraction available to switch (schematic)
 function polModel(p){const dV=Math.abs(p.vn-p.vg),same=p.vg===0||Math.sign(p.vn)===Math.sign(p.vg);
-  const corona=Math.abs(p.vn)>=5&&dV>=5&&same,airE=dV/p.gng,spark=airE>3||Math.abs(p.vg)/p.gs>3,parasitic=Math.abs(p.vg)>5;
+  const airE=dV/p.gng,far=airE<.6,corona=Math.abs(p.vn)>=5&&dV>=5&&same&&!far,spark=airE>3||Math.abs(p.vg)/p.gs>3,parasitic=Math.abs(p.vg)>5;
   const Vs=corona?Math.abs(p.vg):0,E=Vs/p.t*1000,Ec=50*(1-.55*clamp((p.T-25)/75,0,1.2)),eff=p.vn>0?1:.85,tau=120*Math.exp(-(p.T-25)/25);
   const sig=1/(1+Math.exp(-(E-Ec)/(.18*Ec))),aField=spark?0:BETA*sig*eff*(1-Math.exp(-p.time/tau));
   const ret=p.T<=50?.9:(p.cool?.95:.45),a=aField*ret,d31=22*a/BETA,app=d31*(p.anneal?1:1.6);
   const w=[];if(!same)w.push(["bad","Needle and grid have opposite polarity: no stable corona."]);
+  else if(far&&Math.abs(p.vn)>=5&&dV>=5)w.push(["warn","Needle too far from the grid ("+airE.toFixed(2)+" kV/mm): a round tip gives no hiss and no violet glow. Bring it to about 10 mm."]);
   else if(!corona)w.push(["warn","Below corona onset. Keep |needle| ≥ 5 kV and needle–grid difference ≥ 5 kV."]);
+  if(corona)w.push(["ok","Corona on: a steady hiss and a blue-violet glow at the tip. Crackling or bright lines mean sparking: back off."]);
   if(airE>3)w.push(["bad","Air gap field "+airE.toFixed(1)+" kV/mm is above ~3 kV/mm: sparking and breakdown. Widen the needle–grid gap."]);
   if(Math.abs(p.vg)/p.gs>3)w.push(["bad","Grid too close to the sample for its voltage: arcing to the sample."]);
   if(parasitic)w.push(["warn","Grid above ~5 kV starts its own parasitic corona."]);
@@ -3812,7 +3815,7 @@ function polBuildCtl(){const C=document.getElementById("polctl");C.innerHTML=PCT
   '<button type="button" class="trbtn ghost" id="polreset">Reset to my set-up</button>';
   C.querySelectorAll("input[type=range]").forEach(x=>x.oninput=()=>{POL[x.dataset.k]=+x.value;polUpd();});
   C.querySelectorAll("input[type=checkbox]").forEach(x=>x.onchange=()=>{POL[x.dataset.t]=x.checked?1:0;polUpd();sfx.tick&&sfx.tick();});
-  document.getElementById("polreset").onclick=()=>{Object.assign(POL,{vn:-10,vg:-2,gng:30,gs:10,t:50,T:60,time:1800,cool:1,anneal:1});polBuildCtl();polUpd();};window.__bub&&__bub(document.getElementById("polreset"));}
+  document.getElementById("polreset").onclick=()=>{Object.assign(POL,{vn:10,vg:2,gng:10,gs:10,t:50,T:60,time:1800,cool:1,anneal:1});polBuildCtl();polUpd();};window.__bub&&__bub(document.getElementById("polreset"));}
 function polUpd(){const m=polModel(POL);POL.a=m.a;PCTL.forEach(([k,,,,,f])=>{const e=document.getElementById("pv-"+k);if(e)e.textContent=f(POL[k]);});
   document.getElementById("polread").innerHTML=[["Corona",m.corona?"on":"off"],["Surface potential",m.Vs.toFixed(1)+" kV"],["Grid current · 100 MΩ",(m.corona?Math.abs(POL.vg)*10:0).toFixed(0)+" µA"],["Field in sample",m.E.toFixed(0)+" MV/m"],["Coercive field at "+POL.T+" °C","~"+m.Ec.toFixed(0)+" MV/m"],
     ["Switching time","~"+(m.tau<1?m.tau.toFixed(2):m.tau.toFixed(0))+" s"],["Dipoles aligned",(m.a*100).toFixed(0)+"%"],["d₃₁ if a dense film","~"+m.d31.toFixed(1)+" pC/N"],["Apparent d₃₁",m.app.toFixed(1)+" pC/N"+(POL.anneal?"":" (inflated)")]]
@@ -3844,8 +3847,8 @@ function polDraw(t){{const w=document.querySelector("#pollab .vtog");if(w&&w._sy
   // needle
   g.fillStyle="#C9CED3";g.beginPath();g.moveTo(cx-6,yN-30);g.lineTo(cx+6,yN-30);g.lineTo(cx,yN+16);g.closePath();g.fill();g.fillText("needle "+(POL.vn>0?"+":"")+POL.vn+" kV",cx+12,yN);
   // corona glow + ions
-  const pos=POL.vn>0,ic=pos?"229,120,100":"110,160,240";
-  if(fieldOn){const gl=g.createRadialGradient(cx,yN+16,0,cx,yN+16,30);gl.addColorStop(0,"rgba("+ic+",.9)");gl.addColorStop(1,"rgba("+ic+",0)");g.fillStyle=gl;g.beginPath();g.arc(cx,yN+16,30,0,7);g.fill();
+  const pos=POL.vn>0,ic=pos?"160,126,255":"128,140,255";
+  if(fieldOn){const gl=g.createRadialGradient(cx,yN+16,0,cx,yN+16,42);gl.addColorStop(0,"rgba(235,225,255,.95)");gl.addColorStop(.25,"rgba("+ic+",.75)");gl.addColorStop(1,"rgba("+ic+",0)");g.fillStyle=gl;g.beginPath();g.arc(cx,yN+16,42,0,7);g.fill();
     for(let i=0;i<70;i++){const ph=((t/1000)*.8+i*.137)%1,spread=(i*97%100)/100-.5,x=cx+spread*W*.7*ph,y=yN+16+(yS-yN-16)*ph;g.fillStyle="rgba("+ic+","+(.85-.5*ph)+")";g.fillRect(x-1,y-1,2.2,2.2);}}
   if(m.spark&&fieldOn&&(Math.floor(t/90)%3===0)){g.strokeStyle="rgba(200,230,255,.95)";g.lineWidth=2;g.beginPath();let x=cx,y=yN+16;g.moveTo(x,y);while(y<yG){x+=(Math.random()-.5)*26;y+=12;g.lineTo(x,y);}g.stroke();}
   // grid
@@ -3976,7 +3979,8 @@ function pol3dInit(){const cv=document.getElementById("polcv3");const R=new THRE
   const HW={lRB,gyM:new THREE.MeshStandardMaterial({color:0x4caf50,roughness:.5}),wBand,sheath,gLead,stand,ledA,ledB,lW,lPT,cable,yG:-1};
   /* corona glow at the tip, its light, and the ion stream */
   const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:glowT,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));sc.add(glow);
-  const tipL=new THREE.PointLight(0x6ea0f0,0,3.5);sc.add(tipL);
+  const tipL=new THREE.PointLight(0x9f7eff,0,3.5);sc.add(tipL);
+  const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:glowT,color:0x7a5cff,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));sc.add(halo);
   const NI=240,io=[],ipos=new Float32Array(NI*3);for(let i=0;i<NI;i++){const r=p3Fr(Math.sin(i*5.3)*733.1),q=p3Fr(Math.sin(i*2.9)*911.7)*Math.PI*2;io.push({p:p3Fr(i*.6180339),x:Math.cos(q)*1.25*Math.sqrt(r),z:Math.sin(q)*.7*Math.sqrt(r)});}
   const ions=new THREE.Points(new THREE.BufferGeometry().setAttribute("position",new THREE.BufferAttribute(ipos,3)),new THREE.PointsMaterial({map:glowT,size:.11,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));sc.add(ions);
   /* spark path for breakdown */
@@ -3985,7 +3989,7 @@ function pol3dInit(){const cv=document.getElementById("polcv3");const R=new THRE
   /* labels */
   const lN=p3Label(""),lG=p3Label(""),lP=p3Label(""),lS=p3Label("","#E8C13C"),lG1=p3Label("","#7FE3EC"),lG2=p3Label("","#7FE3EC");lG1.scale.set(1.3,.24,1);lG2.scale.set(1.3,.24,1);sc.add(lN,lG,lP,lS,lG1,lG2);
   const gapL=new THREE.LineSegments(new THREE.BufferGeometry().setAttribute("position",new THREE.BufferAttribute(new Float32Array(30),3)),new THREE.LineBasicMaterial({color:0x7fe3ec,transparent:true,opacity:.6}));sc.add(gapL);
-  eG.visible=!!window.__polE;lEN.visible=lEF.visible=false;window.__polElec=on=>{eG.visible=on;oc.autoRotate=false;lEN.visible=lEF.visible=false;if(on){eA.t0=performance.now();eA.sT.scale.y=eA.sB.scale.y=.001;[eA.bA,eA.bB].concat(eA.pads).forEach(o=>{o.visible=false;});}else{eA.t0=0;eA.br.visible=false;}};if(window.__polE)eA.t0=performance.now();Object.assign(P3,{eA,eG,lEN,lEF,under:[floor,pg,ped,hp,gp,heat],HW,R,sc,cam,oc,hpM,heat,arrows,mOn,mOff,surf,grid,needle,rod,glow,tipL,ions,io,NI,spk,spkL,lN,lG,lP,lS,lG1,lG2,gapL,shG,hdG,glowT,glowI:0,Y:new THREE.Vector3(0,1,0),tv:new THREE.Vector3()});p3MicroInit();}
+  eG.visible=!!window.__polE;lEN.visible=lEF.visible=false;window.__polElec=on=>{eG.visible=on;oc.autoRotate=false;lEN.visible=lEF.visible=false;if(on){eA.t0=performance.now();eA.sT.scale.y=eA.sB.scale.y=.001;[eA.bA,eA.bB].concat(eA.pads).forEach(o=>{o.visible=false;});}else{eA.t0=0;eA.br.visible=false;}};if(window.__polE)eA.t0=performance.now();Object.assign(P3,{eA,eG,lEN,lEF,under:[floor,pg,ped,hp,gp,heat],HW,R,sc,cam,oc,hpM,heat,arrows,mOn,mOff,surf,grid,needle,rod,glow,tipL,ions,io,NI,spk,spkL,halo,lN,lG,lP,lS,lG1,lG2,gapL,shG,hdG,glowT,glowI:0,Y:new THREE.Vector3(0,1,0),tv:new THREE.Vector3()});p3MicroInit();}
 /* keeps the hardware in step with the sliders: tubing on the rod, standoffs under the grid, the grid lead, the supply lights */
 function p3HW(S,yG,yT,rl,on){const H=S.HW;if(!H)return;/* bare rod below, blue colour band, then the clear tubing up to the holder */const ex=Math.max(.6,rl*.5),sl=Math.max(.1,rl-ex);H.sheath.scale.y=sl/4;H.sheath.position.y=.5+ex+sl/2;H.wBand.position.y=.5+ex-.02;
   H.stand.forEach(m=>{m.scale.y=Math.max(.05,yG-.49);m.position.y=(yG+.47)/2;});H.lW.position.set(1.3,yT+1.25,0);H.lPT.position.set(-1.85,.47+(yG-.47)*.35,.9);H.lRB.position.set(1.55,yG+.66,.9);
@@ -4054,14 +4058,14 @@ function pol3d(t,Tnow,fieldOn,m){if(!P3.R)pol3dInit();const S=P3,cv=document.get
   {const op=al>=1?"":al.toFixed(2);if(cv.style.opacity!==op)cv.style.opacity=op;}
   const ch=S.cur==="chamber",cam=ch?S.cam:S.camM,oc=ch?S.oc:S.ocM,bd=ch?S.baseD:S.baseDM;
   if(S.zt!=null&&bd){const k=Math.min(1,(t-S.zt)/900),v=cam.position.clone().sub(oc.target);v.setLength(bd*(.45+.55*p3Ease(k)));cam.position.copy(oc.target).add(v);if(k>=1)S.zt=null;}
-  const pos=POL.vn>0,col=pos?0xe57864:0x6ea0f0,hot=clamp((Tnow-25)/100,0,1),a=POL.aLive,up=pos?1:-1;
+  const pos=POL.vn>0,col=pos?0x9f7eff:0x8090ff,hot=clamp((Tnow-25)/100,0,1),a=POL.aLive,up=pos?1:-1;
   S.glowI+=((fieldOn?1:0)-S.glowI)*Math.min(1,dt*6);const fl=.75+.25*Math.sin(ts*31)*Math.sin(ts*17);
   if(ch){
     /* heights follow the two gaps, so the sliders move the grid and the needle */
     const yS=.6,yG=yS+.22+POL.gs*.075,yT=yG+.3+POL.gng*.062;
     S.grid.position.y=yG;S.needle.position.y=yT;const rl=Math.max(.2,5.25-(yT+.5));S.rod.scale.y=rl/4;S.rod.position.y=.5+rl/2;p3HW(S,yG,yT,rl,fieldOn);
     S.hpM.emissive.setRGB(.62*hot,.2*hot,.05*hot);S.heat.material.opacity=.2*hot*(.85+.15*Math.sin(ts*2.3));
-    S.glow.material.color.setHex(col);S.glow.material.opacity=S.glowI*fl;S.glow.position.set(0,yT,0);S.glow.scale.setScalar(.35+.3*S.glowI*fl);
+    S.glow.material.color.setHex(col);S.glow.material.opacity=S.glowI*fl;S.glow.position.set(0,yT,0);S.glow.scale.setScalar(.42+.42*S.glowI*fl);S.halo.material.opacity=.42*S.glowI*(.8+.2*fl);S.halo.position.set(0,yT-.06,0);S.halo.scale.setScalar(1.1+.35*S.glowI*fl);
     S.tipL.color.setHex(col);S.tipL.intensity=1.4*S.glowI*fl;S.tipL.position.set(0,yT,0);
     S.ions.material.color.setHex(col);S.ions.material.opacity=.9*S.glowI;S.ions.visible=S.glowI>.01;
     if(S.ions.visible){const ip=S.ions.geometry.attributes.position.array,y1=yS+.07;for(let i=0;i<S.NI;i++){const o=S.io[i],ph=(ts*.6+o.p)%1;ip[i*3]=o.x*ph;ip[i*3+1]=yT-(yT-y1)*ph;ip[i*3+2]=o.z*ph;}S.ions.geometry.attributes.position.needsUpdate=true;}
