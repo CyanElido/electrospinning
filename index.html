@@ -2685,12 +2685,12 @@ var TIPS={
   tribo:{k:"Tip · pressing tests",t:"Pressing can add triboelectric charge each time the platen touches and lifts. Warm hands or lamps add pyroelectric charge. Use fixed contact, a shielded box and a steady temperature, and check that the signal flips sign when the sample is turned over."},
   yarnelec:{k:"Tip · round yarn",t:"A round yarn has no flat faces. In d₃₁ the yarn sits in a paper frame, as on the Instron. In d₃₃ the electrodes are drawn as flat plates. On a real yarn, coat one strip on the face that looked at the needle and one on the face that lay on the foil. Run both along the whole gauge, facing each other, and leave the sides bare. A coating that wraps right round joins the two and cancels the signal. The poling field around a round yarn is not uniform."},
   inflate:{k:"Tip · estimated value",t:"The 1.6× inflation without an anneal is an estimate. Trapped surface charge does make unannealed samples read high, but the size depends on the sample. Your before and after anneal measurements will set it."},
-  conevid:{k:"Lab video · the cone",t:"",v:"jet"},
+  conevid:{k:"Lab video · the cone",t:"",v:"jet"},coronavid:{k:"Lab video · the corona",t:"This is the real corona at my tungsten rod, with the paper-frame sample below. Want to watch it? Sound on for the hiss.",v:"corona"},
   paper55:{k:"Published · the first formula",t:"Y55 is where it started. This formula was first shown as a poster at ICCM-24 in Baltimore (2025).",r:"iccm"},
   paperMD:{k:"Published · this yarn",t:"Y37 and Y19 are in print, in a Materials & Design paper (2026).",r:"md"},
   jet:{k:"Slowed down for the eye",t:"A real jet travels at metres per second and whips too fast to follow. The jet here is slowed so you can see its path.",v:"jet"}};
 /* paste a Vimeo link (https://vimeo.com/123456789 or an unlisted .../123456789/abcdef) or an .mp4 file name in the repo */
-var VIDEOS={jet:{title:"Single needle · non-conductive solution. The dual needle pair works the same way.",src:"single_fibre.mp4"},cxfibre:{title:"Core–sheath needle · the coaxial cone and fibre, filmed in the lab",src:"cx_fibre.mp4"},cx:{title:"A good CX run, filmed in the lab",src:"cx.mp4"}};
+var VIDEOS={jet:{title:"Single needle · non-conductive solution. The dual needle pair works the same way.",src:"single_fibre.mp4"},cxfibre:{title:"Core–sheath needle · the coaxial cone and fibre, filmed in the lab",src:"cx_fibre.mp4"},cx:{title:"A good CX run, filmed in the lab",src:"cx.mp4"},corona:{title:"Corona at the tungsten rod tip · +10 kV, about 10 mm, filmed in the lab. Listen for the hiss.",src:"corona.mp4"}};
 var tipSeen=new Set(),tipQ=[],tipT=0,tipCur=null;
 /* tapping the Taylor cone (or arriving at its station) offers the real footage: single needle, or the core–sheath cone in coaxial modes */
 window.__coneVid=function(){if(!TIPS||!TIPS.conevid)return;const cx=typeof M!=="undefined"&&M&&M.coax;TIPS.conevid.v=cx?"cxfibre":"jet";
@@ -2702,7 +2702,7 @@ function tipShow(k){const T=TIPS[k],el=document.getElementById("tipc");tipCur=k;
 window.__paperTip=nm=>{const k=/^Y55\b/.test(nm||"")?"paper55":/^Y(37|19)\b/.test(nm||"")?"paperMD":null;if(k){tipSeen.delete(k);showTip(k);}};
 function tipHide(){const el=document.getElementById("tipc");clearTimeout(tipT);el.classList.remove("on");setTimeout(()=>{el.hidden=true;tipCur=null;if(tipQ.length)tipShow(tipQ.shift());},380);}
 /* lab tips belong to their lab: closing the lab clears them, shown or queued */
-window.__tipLabClear=()=>{const L=["dij","tribo","yarnelec","inflate"];for(let i=tipQ.length-1;i>=0;i--)if(L.includes(tipQ[i]))tipQ.splice(i,1);if(L.includes(tipCur))tipHide();};
+window.__tipLabClear=()=>{const L=["dij","tribo","yarnelec","inflate","coronavid"];for(let i=tipQ.length-1;i>=0;i--)if(L.includes(tipQ[i]))tipQ.splice(i,1);if(L.includes(tipCur))tipHide();};
 window.__tipToggle=(()=>{let lt=0;return k=>{const n=performance.now();if(n-lt<700)return;lt=n;if(tipCur===k){tipHide();return;}tipSeen.delete(k);showTip(k);};})();
 function openVideo(k){const V=VIDEOS[k]||{title:"Lab video",src:""},o=document.getElementById("vid"),f=document.getElementById("vidf"),src=V.src||"";document.getElementById("vidt").textContent=V.title;
   let html='<span>Video coming soon.<br>Lab footage of this step will play here.</span>';const m=/vimeo\.com\/(?:video\/)?(\d+)(?:\/([0-9a-f]+))?/.exec(src);
@@ -3823,7 +3823,7 @@ function polUpd(){const m=polModel(POL);POL.a=m.a;PCTL.forEach(([k,,,,,f])=>{con
   document.getElementById("polwarn").innerHTML=m.w.map(([s,t])=>'<p data-st="'+s+'">'+t+'</p>').join("");}
 let polRaf=0,seq=null;
 const PH=[["Heat",1.6],["Field on",2.6],["Cool under field",2],["Field off",.8],["Short-circuit anneal",1.4]];
-function polPlay(){const m=polModel(POL);seq={t0:performance.now(),m};POL.aLive=0;POL.surf=0;sfx.zap&&sfx.zap();}
+function polPlay(){const m=polModel(POL);seq={t0:performance.now(),m};POL.aLive=0;POL.surf=0;sfx.zap&&sfx.zap();if(m.corona)setTimeout(()=>{const L=document.getElementById("pollab");if(L&&!L.hidden)showTip("coronavid");},2200);}
 function polDraw(t){{const w=document.querySelector("#pollab .vtog");if(w&&w._sync)w._sync();}{const sd=document.querySelector("#pollab .labside"),st=document.querySelector("#pollab .labstage");if(sd&&st){const b=Math.round(sd.offsetHeight*.72)+"px";if(st.style.bottom!==b)st.style.bottom=b;}}const cv=document.getElementById("polcv"),g=cv.getContext("2d"),dpr=Math.min(2,devicePixelRatio||1),W=cv.clientWidth,H=cv.clientHeight;
   if(cv.width!==Math.round(W*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);}g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
   const m=polModel(POL);let Tnow=POL.T,fieldOn=m.corona,phase="ready",aT=m.a;
