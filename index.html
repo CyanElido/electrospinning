@@ -3786,22 +3786,25 @@ window.__openDipoles=(sx,sy,stage,from)=>{sfx.wind&&sfx.wind(1);openDipLab(from|
 
 
 /* ===================== Corona poling lab ===================== */
-const POL={vn:10,vg:2,gng:10,gs:10,t:50,T:60,time:1800,cool:1,anneal:1,a:0,aLive:0,surf:0,z:"chamber",view:"3d",cut:0};
+const POL={grid:0,vn:10,vg:2,gng:10,gs:10,t:50,T:60,time:1800,cool:1,anneal:1,a:0,aLive:0,surf:0,z:"chamber",view:"3d",cut:0};
 window.POL=POL;
 const BETA=.72; // beta fraction available to switch (schematic)
-function polModel(p){const dV=Math.abs(p.vn-p.vg),same=p.vg===0||Math.sign(p.vn)===Math.sign(p.vg);
-  const airE=dV/p.gng,far=airE<.6,corona=Math.abs(p.vn)>=5&&dV>=5&&same&&!far,spark=airE>3||Math.abs(p.vg)/p.gs>3,parasitic=Math.abs(p.vg)>5;
-  const Vs=corona?Math.abs(p.vg):0,E=Vs/p.t*1000,Ec=50*(1-.55*clamp((p.T-25)/75,0,1.2)),eff=p.vn>0?1:.85,tau=120*Math.exp(-(p.T-25)/25);
+function polModel(p){const G=!!p.grid,vg=G?p.vg:0,dV=Math.abs(p.vn-vg),same=!G||p.vg===0||Math.sign(p.vn)===Math.sign(p.vg),tgt=G?"grid":"sample";
+  const airE=dV/p.gng,far=airE<.6,corona=Math.abs(p.vn)>=5&&dV>=5&&same&&!far,spark=airE>3||(G&&Math.abs(p.vg)/p.gs>3),parasitic=G&&Math.abs(p.vg)>5;
+  /* with a grid the surface stops near the grid voltage; with no grid it keeps charging, roughly to half the needle voltage */
+  const Vs=corona?(G?Math.abs(p.vg):Math.max(0,Math.min(.45*Math.abs(p.vn),Math.abs(p.vn)-4))):0,E=Vs/p.t*1000,Ec=50*(1-.55*clamp((p.T-25)/75,0,1.2)),eff=p.vn>0?1:.85,tau=120*Math.exp(-(p.T-25)/25);
   const sig=1/(1+Math.exp(-(E-Ec)/(.18*Ec))),aField=spark?0:BETA*sig*eff*(1-Math.exp(-p.time/tau));
   const ret=p.T<=50?.9:(p.cool?.95:.45),a=aField*ret,d31=22*a/BETA,app=d31*(p.anneal?1:1.6);
   const w=[];if(!same)w.push(["bad","Needle and grid have opposite polarity: no stable corona."]);
-  else if(far&&Math.abs(p.vn)>=5&&dV>=5)w.push(["warn","Needle too far from the grid ("+airE.toFixed(2)+" kV/mm): a round tip gives no hiss and no violet glow. Bring it to about 10 mm."]);
-  else if(!corona)w.push(["warn","Below corona onset. Keep |needle| ≥ 5 kV and needle–grid difference ≥ 5 kV."]);
+  else if(far&&Math.abs(p.vn)>=5&&dV>=5)w.push(["warn","Needle too far from the "+tgt+" ("+airE.toFixed(2)+" kV/mm): a round tip gives no hiss and no violet glow. Bring it to about 10 mm."]);
+  else if(!corona)w.push(["warn",G?"Below corona onset. Keep |needle| ≥ 5 kV and needle–grid difference ≥ 5 kV.":"Below corona onset. Keep |needle| ≥ 5 kV."]);
+  if(!G&&corona)w.push(["warn","No grid: the surface charge has no cap and gathers under the tip. Poling is stronger but uneven, and burn marks are more likely. Centre the yarn under the tip and keep the current near 10 µA."]);
+  if(!G&&corona&&Vs/p.t*1000>150)w.push(["bad","Field in the sample above ~150 MV/m: risk of breakdown through the yarn. Lower the voltage or raise the needle."]);
   if(corona)w.push(["ok","Corona on: a steady hiss and a blue-violet glow at the tip. Crackling or bright lines mean sparking: back off."]);
-  if(airE>3)w.push(["bad","Air gap field "+airE.toFixed(1)+" kV/mm is above ~3 kV/mm: sparking and breakdown. Widen the needle–grid gap."]);
-  if(Math.abs(p.vg)/p.gs>3)w.push(["bad","Grid too close to the sample for its voltage: arcing to the sample."]);
+  if(airE>3)w.push(["bad","Air gap field "+airE.toFixed(1)+" kV/mm is above ~3 kV/mm: sparking and breakdown. Widen the needle–"+tgt+" gap."]);
+  if(G&&Math.abs(p.vg)/p.gs>3)w.push(["bad","Grid too close to the sample for its voltage: arcing to the sample."]);
   if(parasitic)w.push(["warn","Grid above ~5 kV starts its own parasitic corona."]);
-  if(corona&&E<Ec)w.push(["warn","Field across the sample ("+E.toFixed(0)+" MV/m) is below the coercive field at "+p.T+" °C (~"+Ec.toFixed(0)+" MV/m). Raise the grid voltage, thin the sample or heat more."]);
+  if(corona&&E<Ec)w.push(["warn","Field across the sample ("+E.toFixed(0)+" MV/m) is below the coercive field at "+p.T+" °C (~"+Ec.toFixed(0)+" MV/m). Raise the "+(G?"grid":"needle")+" voltage, thin the sample or heat more."]);
   if(p.T>120)w.push(["warn","Above ~120 °C PVDF starts to soften and the β phase can relax."]);
   if(!p.cool&&p.T>50)w.push(["warn","Field switched off while hot: dipoles relax as it cools, so most of the alignment is lost."]);
   if(!p.anneal){w.push(["warn","No short-circuit anneal: trapped surface charge inflates the apparent d₃₁."]);showTip("inflate");}
@@ -3810,14 +3813,14 @@ function polModel(p){const dV=Math.abs(p.vn-p.vg),same=p.vg===0||Math.sign(p.vn)
 const PCTL=[["vn","Needle voltage",-20,20,.5,v=>(v>0?"+":"")+v.toFixed(1)+" kV"],["vg","Grid voltage",-6,6,.1,v=>(v>0?"+":"")+v.toFixed(1)+" kV"],
   ["gng","Needle–grid gap",3,40,1,v=>v+" mm"],["gs","Grid–sample gap",1,15,.5,v=>v+" mm"],["t","Sample thickness",10,300,5,v=>v+" µm"],
   ["T","Hot plate",25,130,1,v=>v+" °C"],["time","Poling time",5,3600,5,v=>v>=60?(v/60).toFixed(v%60?1:0)+" min":v+" s"]];
-function polBuildCtl(){const C=document.getElementById("polctl");C.innerHTML=PCTL.map(([k,l,mi,ma,st])=>'<label class="lc"><span>'+l+'<b id="pv-'+k+'"></b></span><input type="range" data-k="'+k+'" min="'+mi+'" max="'+ma+'" step="'+st+'" value="'+POL[k]+'"></label>').join("")+
+function polBuildCtl(){const C=document.getElementById("polctl");C.innerHTML='<label class="lt"><input type="checkbox" data-t="grid"'+(POL.grid?" checked":"")+'><span>Grid: 316L mesh on bottle caps, 100 MΩ to earth</span></label>'+PCTL.filter(([k])=>POL.grid||(k!=="vg"&&k!=="gs")).map(([k,l,mi,ma,st])=>'<label class="lc"><span>'+(k==="gng"&&!POL.grid?"Needle–sample gap":l)+'<b id="pv-'+k+'"></b></span><input type="range" data-k="'+k+'" min="'+mi+'" max="'+ma+'" step="'+st+'" value="'+POL[k]+'"></label>').join("")+
   '<label class="lt"><input type="checkbox" data-t="cool" checked><span>Cool to below 50 °C with the field on</span></label><label class="lt"><input type="checkbox" data-t="anneal" checked><span>Short-circuit anneal afterwards (60 °C, 12–24 h)</span></label>'+
   '<button type="button" class="trbtn ghost" id="polreset">Reset to my set-up</button>';
   C.querySelectorAll("input[type=range]").forEach(x=>x.oninput=()=>{POL[x.dataset.k]=+x.value;polUpd();});
-  C.querySelectorAll("input[type=checkbox]").forEach(x=>x.onchange=()=>{POL[x.dataset.t]=x.checked?1:0;polUpd();sfx.tick&&sfx.tick();});
-  document.getElementById("polreset").onclick=()=>{Object.assign(POL,{vn:10,vg:2,gng:10,gs:10,t:50,T:60,time:1800,cool:1,anneal:1});polBuildCtl();polUpd();};window.__bub&&__bub(document.getElementById("polreset"));}
+  C.querySelectorAll("input[type=checkbox]").forEach(x=>x.onchange=()=>{POL[x.dataset.t]=x.checked?1:0;if(x.dataset.t==="grid")polBuildCtl();polUpd();sfx.tick&&sfx.tick();});
+  document.getElementById("polreset").onclick=()=>{Object.assign(POL,{grid:0,vn:10,vg:2,gng:10,gs:10,t:50,T:60,time:1800,cool:1,anneal:1});polBuildCtl();polUpd();};window.__bub&&__bub(document.getElementById("polreset"));}
 function polUpd(){const m=polModel(POL);POL.a=m.a;PCTL.forEach(([k,,,,,f])=>{const e=document.getElementById("pv-"+k);if(e)e.textContent=f(POL[k]);});
-  document.getElementById("polread").innerHTML=[["Corona",m.corona?"on":"off"],["Surface potential",m.Vs.toFixed(1)+" kV"],["Grid current · 100 MΩ",(m.corona?Math.abs(POL.vg)*10:0).toFixed(0)+" µA"],["Field in sample",m.E.toFixed(0)+" MV/m"],["Coercive field at "+POL.T+" °C","~"+m.Ec.toFixed(0)+" MV/m"],
+  document.getElementById("polread").innerHTML=[["Corona",m.corona?"on":"off"],["Surface potential",m.Vs.toFixed(1)+" kV"],POL.grid?["Grid current · 100 MΩ",(m.corona?Math.abs(POL.vg)*10:0).toFixed(0)+" µA"]:["Corona current · supply meter",m.corona?"~10 µA":"0 µA"],["Field in sample",m.E.toFixed(0)+" MV/m"],["Coercive field at "+POL.T+" °C","~"+m.Ec.toFixed(0)+" MV/m"],
     ["Switching time","~"+(m.tau<1?m.tau.toFixed(2):m.tau.toFixed(0))+" s"],["Dipoles aligned",(m.a*100).toFixed(0)+"%"],["d₃₁ if a dense film","~"+m.d31.toFixed(1)+" pC/N"],["Apparent d₃₁",m.app.toFixed(1)+" pC/N"+(POL.anneal?"":" (inflated)")]]
     .map(([k,v])=>'<div><span>'+k+'</span><b>'+v+'</b></div>').join("");
   document.getElementById("polwarn").innerHTML=m.w.map(([s,t])=>'<p data-st="'+s+'">'+t+'</p>').join("");}
@@ -3837,7 +3840,7 @@ function polDraw(t){{const w=document.querySelector("#pollab .vtog");if(w&&w._sy
   POL.aLive+=(aT-POL.aLive)*.08;document.getElementById("polphase").textContent=phase;
   if(POL.view==="3d"){if(cv.style.visibility!=="hidden")cv.style.visibility="hidden";pol3d(t,Tnow,fieldOn,m);polRaf=requestAnimationFrame(polDraw);return;}
   if(cv.style.visibility)cv.style.visibility="";{const c3=document.getElementById("polcv3");if(c3&&c3.style.visibility!=="hidden")c3.style.visibility="hidden";}
-  const cx=W/2,yN=H*.08,yG=H*.36,yS=H*.6,yP=H*.72,yH=H*.8;
+  const cx=W/2,yN=H*.08,yG=POL.grid?H*.36:H*.6,yS=H*.6,yP=H*.72,yH=H*.8;
   // hot plate
   const hot=clamp((Tnow-25)/100,0,1);g.fillStyle="rgba("+Math.round(60+180*hot)+","+Math.round(60+50*hot)+","+Math.round(60-20*hot)+",.85)";g.fillRect(W*.1,yH,W*.8,H*.07);
   if(hot>0){const gr=g.createLinearGradient(0,yH,0,yH-H*.2);gr.addColorStop(0,"rgba(230,110,60,"+.35*hot+")");gr.addColorStop(1,"rgba(230,110,60,0)");g.fillStyle=gr;g.fillRect(W*.1,yH-H*.2,W*.8,H*.2);}
@@ -3852,10 +3855,10 @@ function polDraw(t){{const w=document.querySelector("#pollab .vtog");if(w&&w._sy
     for(let i=0;i<70;i++){const ph=((t/1000)*.8+i*.137)%1,spread=(i*97%100)/100-.5,x=cx+spread*W*.7*ph,y=yN+16+(yS-yN-16)*ph;g.fillStyle="rgba("+ic+","+(.85-.5*ph)+")";g.fillRect(x-1,y-1,2.2,2.2);}}
   if(m.spark&&fieldOn&&(Math.floor(t/90)%3===0)){g.strokeStyle="rgba(200,230,255,.95)";g.lineWidth=2;g.beginPath();let x=cx,y=yN+16;g.moveTo(x,y);while(y<yG){x+=(Math.random()-.5)*26;y+=12;g.lineTo(x,y);}g.stroke();}
   // grid
-  g.strokeStyle="rgba(200,206,211,.85)";g.setLineDash([3,4]);g.lineWidth=1.5;g.beginPath();g.moveTo(W*.12,yG);g.lineTo(W*.88,yG);g.stroke();g.setLineDash([]);g.fillStyle="#E9E6DD";g.fillText("grid "+(POL.vg>0?"+":"")+POL.vg.toFixed(1)+" kV (316L mesh)",W*.12,yG-6);
+  if(POL.grid){g.strokeStyle="rgba(200,206,211,.85)";g.setLineDash([3,4]);g.lineWidth=1.5;g.beginPath();g.moveTo(W*.12,yG);g.lineTo(W*.88,yG);g.stroke();g.setLineDash([]);g.fillStyle="#E9E6DD";g.fillText("grid "+(POL.vg>0?"+":"")+POL.vg.toFixed(1)+" kV (316L mesh)",W*.12,yG-6);}
   // distances
   g.strokeStyle="rgba(127,227,236,.6)";g.lineWidth=1;g.beginPath();g.moveTo(W*.92,yN+16);g.lineTo(W*.92,yG);g.moveTo(W*.92,yG);g.lineTo(W*.92,yS);g.stroke();g.fillStyle="#7FE3EC";g.textAlign="right";
-  g.fillText(POL.gng+" mm",W*.9,(yN+yG)/2);g.fillText(POL.gs+" mm",W*.9,(yG+yS)/2);g.textAlign="start";
+  g.fillText(POL.gng+" mm",W*.9,(yN+yG)/2);if(POL.grid)g.fillText(POL.gs+" mm",W*.9,(yG+yS)/2);g.textAlign="start";
   // sample at selected zoom
   const sx0=W*.18,sx1=W*.82,sh=(yP-yS)-4,a=POL.aLive;g.save();
   if(POL.z==="textile"){for(let r=0;r<5;r++)for(let c=0;c<14;c++){const x=sx0+(sx1-sx0)*c/14,y=yS+sh*r/5;g.fillStyle=(r+c)%2?"rgba(226,185,59,.75)":"rgba(226,185,59,.45)";g.fillRect(x,y,(sx1-sx0)/14-1,sh/5-1);}}
@@ -4062,8 +4065,8 @@ function pol3d(t,Tnow,fieldOn,m){if(!P3.R)pol3dInit();const S=P3,cv=document.get
   S.glowI+=((fieldOn?1:0)-S.glowI)*Math.min(1,dt*6);const fl=.75+.25*Math.sin(ts*31)*Math.sin(ts*17);
   if(ch){
     /* heights follow the two gaps, so the sliders move the grid and the needle */
-    const yS=.6,yG=yS+.22+POL.gs*.075,yT=yG+.3+POL.gng*.062;
-    S.grid.position.y=yG;S.needle.position.y=yT;const rl=Math.max(.2,5.25-(yT+.5));S.rod.scale.y=rl/4;S.rod.position.y=.5+rl/2;p3HW(S,yG,yT,rl,fieldOn);
+    const yS=.6,Gd=!!POL.grid,yG=Gd?yS+.22+POL.gs*.075:yS,yT=yG+.3+POL.gng*.062;
+    S.grid.position.y=yG;S.grid.visible=Gd;{const H=S.HW;if(H){H.stand.forEach(o=>o.visible=Gd);H.gLead.visible=Gd;H.lRB.visible=Gd;H.lPT.visible=Gd;}}S.lG.visible=Gd;S.lG2.visible=Gd;S.needle.position.y=yT;const rl=Math.max(.2,5.25-(yT+.5));S.rod.scale.y=rl/4;S.rod.position.y=.5+rl/2;p3HW(S,yG,yT,rl,fieldOn);
     S.hpM.emissive.setRGB(.62*hot,.2*hot,.05*hot);S.heat.material.opacity=.2*hot*(.85+.15*Math.sin(ts*2.3));
     S.glow.material.color.setHex(col);S.glow.material.opacity=S.glowI*fl;S.glow.position.set(0,yT,0);S.glow.scale.setScalar(.42+.42*S.glowI*fl);S.halo.material.opacity=.42*S.glowI*(.8+.2*fl);S.halo.position.set(0,yT-.06,0);S.halo.scale.setScalar(1.1+.35*S.glowI*fl);
     S.tipL.color.setHex(col);S.tipL.intensity=1.4*S.glowI*fl;S.tipL.position.set(0,yT,0);
