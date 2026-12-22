@@ -3835,7 +3835,7 @@ function polDraw(t){{const w=document.querySelector("#pollab .vtog");if(w&&w._sy
     if(i>=PH.length){phase="done";Tnow=25;fieldOn=false;aT=m.a;}
     else{phase=PH[i][0];if(i===0){Tnow=25+(POL.T-25)*k;fieldOn=false;aT=0;}else if(i===1){aT=m.aField*k;}else if(i===2){Tnow=POL.T+(40-POL.T)*k;fieldOn=POL.cool&&m.corona;aT=m.aField*(1-(1-(POL.cool?.95:.45))*k);}
       else{Tnow=i===4?60:40;fieldOn=false;aT=m.a;}}
-    if(i===1)POL.surf=Math.min(1,POL.surf+.02);if(i===1&&seq.m.corona)POL.foot=Math.min(1,(POL.foot||0)+.012);if(i===4&&POL.anneal)POL.surf*=.94;
+    if(i===1)POL.surf=Math.min(1,POL.surf+.02);if(i===1&&seq.m.corona)POL.foot=Math.max(POL.foot||0,Math.min(1,(el-PH[0][1])/2));if(i===4&&POL.anneal)POL.surf*=.94;
     if(i>=PH.length&&el>8.6){seq=null;POL.done=1;}}
   else if(POL.sw||POL.done){phase="done";Tnow=25;fieldOn=false;aT=m.a;}else{phase="ready";Tnow=25;fieldOn=false;aT=0;POL.surf=0;}
   POL.aLive+=(aT-POL.aLive)*.08;document.getElementById("polphase").textContent=phase;
@@ -3910,18 +3910,23 @@ function pol3dInit(){const cv=document.getElementById("polcv3");const R=new THRE
   /* the yarn through a paper frame in an S (over one tab, under the other), on a flat sheet of aluminium foil that rests on the earthed plate */
   {const fg=new THREE.PlaneGeometry(2.7,1.5,24,14),fp=fg.attributes.position;for(let i=0;i<fp.count;i++)fp.setZ(i,(p3Fr(Math.sin(i*4.1)*512.3)-.5)*.006);fg.computeVertexNormals();const foil=new THREE.Mesh(fg,new THREE.MeshStandardMaterial({color:0xd6dade,metalness:.95,roughness:.38,side:THREE.DoubleSide}));foil.rotation.x=-Math.PI/2;foil.position.y=.474;sc.add(foil);sc.userData.foil=foil;
    /* each yarn glued in a paper frame, turned yarn-side down onto the foil: the yarn in the window lies on the earthed foil, the card holds its ends */
-   const cdM=new THREE.MeshStandardMaterial({color:0xeee6d2,roughness:.9});const decal=(t,w,h,up)=>{const c=document.createElement("canvas");c.width=512;c.height=Math.round(512*h/w);const x=c.getContext("2d");x.fillStyle="#3b3226";x.font="italic 600 "+Math.round(c.height*.46)+"px Georgia";x.textAlign="center";x.textBaseline="middle";x.fillText(t,256,c.height/2);const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false}));m.rotation.x=up?-Math.PI/2:Math.PI/2;return m;};[0].forEach(z=>{const fg=new THREE.Group();[-1.1,1.1].forEach(x=>{const t=new THREE.Mesh(new THREE.BoxGeometry(.5,.012,1.26),cdM);t.position.set(x,0,z);fg.add(t);});[-.56,.56].forEach(dz=>{const s=new THREE.Mesh(new THREE.BoxGeometry(1.72,.012,.14),cdM);s.position.set(0,0,z+dz);fg.add(s);});fg.position.y=.55;fg.rotation.z=.072;sc.add(fg);});}
+   const cdM=new THREE.MeshStandardMaterial({color:0xeee6d2,roughness:.9});const decal=(t,w,h,up)=>{const c=document.createElement("canvas");c.width=512;c.height=Math.round(512*h/w);const x=c.getContext("2d");x.fillStyle="#3b3226";x.font="italic 600 "+Math.round(c.height*.46)+"px Georgia";x.textAlign="center";x.textBaseline="middle";x.fillText(t,256,c.height/2);const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false}));m.rotation.x=up?-Math.PI/2:Math.PI/2;return m;};{/* Cyan's frame: one card with a round 30 mm window, the yarn straight across it, and one side strip cut once after mounting */
+     const fg=new THREE.Group(),sh=new THREE.Shape();sh.moveTo(-1.2,-.7);sh.lineTo(1.2,-.7);sh.lineTo(1.2,.7);sh.lineTo(-1.2,.7);sh.lineTo(-1.2,-.7);
+     const hole=new THREE.Path();hole.absarc(0,0,.5,0,Math.PI*2,true);sh.holes.push(hole);
+     const cg=new THREE.ExtrudeGeometry(sh,{depth:.012,bevelEnabled:false,curveSegments:48});cg.rotateX(-Math.PI/2);const card=new THREE.Mesh(cg,cdM);fg.add(card);
+     const slit=new THREE.Mesh(new THREE.BoxGeometry(.012,.016,.2),new THREE.MeshBasicMaterial({color:0x5a5046}));slit.position.set(0,.006,.6);fg.add(slit);
+     fg.position.y=.544;fg.rotation.z=.072;sc.add(fg);}}
   /* corona footprint: after poling the foil in the window shows a pale round mark, with the yarn's dark shadow across it (as seen in the lab) */
   const foot=(()=>{const c=document.createElement("canvas");c.width=c.height=256;const x=c.getContext("2d");
     const g=x.createRadialGradient(128,128,10,128,128,124);g.addColorStop(0,"rgba(214,228,255,.95)");g.addColorStop(.6,"rgba(176,196,246,.7)");g.addColorStop(.84,"rgba(150,170,230,.5)");g.addColorStop(.9,"rgba(90,100,140,.55)");g.addColorStop(1,"rgba(90,100,140,0)");
     x.fillStyle=g;x.beginPath();x.arc(128,128,124,0,7);x.fill();x.strokeStyle="rgba(28,32,44,.85)";x.lineCap="round";[-9,9].forEach(d=>{x.lineWidth=4;x.beginPath();x.moveTo(14,128+d-6);x.lineTo(242,128+d+6);x.stroke();});
-    const m=new THREE.Mesh(new THREE.PlaneGeometry(1.02,1.02),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,opacity:0,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.set(0,.479,0);m.visible=false;sc.add(m);return m;})();
+    const m=new THREE.Mesh(new THREE.PlaneGeometry(1.02,1.02),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,opacity:0,depthWrite:false,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4}));m.rotation.x=-Math.PI/2;m.position.set(0,.492,0);m.renderOrder=2;m.visible=false;sc.add(m);return m;})();
   const lFP=p3Label("corona footprint on the foil","#CFC4FF");lFP.scale.set(2.3,.43,1);lFP.position.set(-.35,.95,-.95);lFP.visible=false;sc.add(lFP);
   /* dipoles: small arrows through the yarn. Grey and random when unpoled, cyan and lined up when switched */
   const shG=new THREE.CylinderGeometry(.018,.018,.24,6),hdG=new THREE.ConeGeometry(.055,.1,10);
   const mOn=new THREE.MeshBasicMaterial({color:0x7fe3ec}),mOff=new THREE.MeshBasicMaterial({color:0x9aa3aa,transparent:true,opacity:.75});const arrows=[];
   for(let i=0;i<8;i++)for(let j=0;j<3;j++){const k=arrows.length,g=new THREE.Group(),s=new THREE.Mesh(shG,mOff),h=new THREE.Mesh(hdG,mOff);s.position.y=-.03;h.position.y=.14;g.add(s,h);
-    g.position.set(-1.05+2.1*i/7,.56,[-.4,0,.4][j]);const th=p3Fr(Math.sin(k*12.9898)*43758.5453)*Math.PI*2,cz=p3Fr(Math.sin(k*78.233)*12345.678)*2-1,sr=Math.sqrt(1-cz*cz);
+    g.position.set(-.4+.8*i/7,.56,[-.14,0,.14][j]);/* only the yarn in the window is poled: the card shields the rest */const th=p3Fr(Math.sin(k*12.9898)*43758.5453)*Math.PI*2,cz=p3Fr(Math.sin(k*78.233)*12345.678)*2-1,sr=Math.sqrt(1-cz*cz);
     const d0=new THREE.Vector3(sr*Math.cos(th),cz,sr*Math.sin(th));g.userData={d0,d:d0.clone(),s,h,rank:((k*7)%24)/24,ph:k*.7};g.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d0);sc.add(g);arrows.push(g);}
   /* surface charge left by the ions on top of the sample */
   const SN=70,sp2=[];for(let i=0;i<SN;i++)sp2.push(-1.25+2.5*p3Fr(Math.sin(i*3.7)*917.3),.64,-.7+1.4*p3Fr(Math.sin(i*9.1)*311.7));
