@@ -3801,6 +3801,7 @@ function polModel(p){const G=!!p.grid,vg=G?p.vg:0,dV=Math.abs(p.vn-vg),same=!G||
   if(!G&&corona)w.push(["warn","No grid: the surface charge has no cap and gathers under the tip. Poling is stronger but uneven, and burn marks are more likely. Centre the yarn under the tip and keep the current near 10 µA."]);
   if(!G&&corona&&Vs/p.t*1000>150)w.push(["bad","Field in the sample above ~150 MV/m: risk of breakdown through the yarn. Lower the voltage or raise the needle."]);
   if(corona)w.push(["ok","Corona on: a steady hiss and a blue-violet glow at the tip. Crackling or bright lines mean sparking: back off."]);
+  if(corona)w.push(["ok","After poling, lift the frame and look at the foil: a pale round footprint in the window, with the yarn's dark shadow across it, shows the ions reached the sample. It shows coverage only. Whether the dipoles turned still needs d₃₁, poled against unpoled."]);
   if(airE>3)w.push(["bad","Air gap field "+airE.toFixed(1)+" kV/mm is above ~3 kV/mm: sparking and breakdown. Widen the needle–"+tgt+" gap."]);
   if(G&&Math.abs(p.vg)/p.gs>3)w.push(["bad","Grid too close to the sample for its voltage: arcing to the sample."]);
   if(parasitic)w.push(["warn","Grid above ~5 kV starts its own parasitic corona."]);
@@ -3826,7 +3827,7 @@ function polUpd(){const m=polModel(POL);POL.a=m.a;PCTL.forEach(([k,,,,,f])=>{con
   document.getElementById("polwarn").innerHTML=m.w.map(([s,t])=>'<p data-st="'+s+'">'+t+'</p>').join("");}
 let polRaf=0,seq=null;
 const PH=[["Heat",1.6],["Field on",2.6],["Cool under field",2],["Field off",.8],["Short-circuit anneal",1.4]];
-function polPlay(){const m=polModel(POL);seq={t0:performance.now(),m};POL.done=0;POL.aLive=0;POL.surf=0;sfx.zap&&sfx.zap();if(m.corona)setTimeout(()=>{const L=document.getElementById("pollab");if(L&&!L.hidden)showTip("coronavid");},2200);}
+function polPlay(){const m=polModel(POL);seq={t0:performance.now(),m};POL.done=0;POL.foot=0;POL.aLive=0;POL.surf=0;sfx.zap&&sfx.zap();if(m.corona)setTimeout(()=>{const L=document.getElementById("pollab");if(L&&!L.hidden)showTip("coronavid");},2200);}
 function polDraw(t){{const w=document.querySelector("#pollab .vtog");if(w&&w._sync)w._sync();}{const sd=document.querySelector("#pollab .labside"),st=document.querySelector("#pollab .labstage");if(sd&&st){const b=Math.round(sd.offsetHeight*.72)+"px";if(st.style.bottom!==b)st.style.bottom=b;}}const cv=document.getElementById("polcv"),g=cv.getContext("2d"),dpr=Math.min(2,devicePixelRatio||1),W=cv.clientWidth,H=cv.clientHeight;
   if(cv.width!==Math.round(W*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);}g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
   const m=polModel(POL);let Tnow=POL.T,fieldOn=m.corona,phase="ready",aT=m.a;
@@ -3834,7 +3835,7 @@ function polDraw(t){{const w=document.querySelector("#pollab .vtog");if(w&&w._sy
     if(i>=PH.length){phase="done";Tnow=25;fieldOn=false;aT=m.a;}
     else{phase=PH[i][0];if(i===0){Tnow=25+(POL.T-25)*k;fieldOn=false;aT=0;}else if(i===1){aT=m.aField*k;}else if(i===2){Tnow=POL.T+(40-POL.T)*k;fieldOn=POL.cool&&m.corona;aT=m.aField*(1-(1-(POL.cool?.95:.45))*k);}
       else{Tnow=i===4?60:40;fieldOn=false;aT=m.a;}}
-    if(i===1)POL.surf=Math.min(1,POL.surf+.02);if(i===4&&POL.anneal)POL.surf*=.94;
+    if(i===1)POL.surf=Math.min(1,POL.surf+.02);if(i===1&&seq.m.corona)POL.foot=Math.min(1,(POL.foot||0)+.012);if(i===4&&POL.anneal)POL.surf*=.94;
     if(i>=PH.length&&el>8.6){seq=null;POL.done=1;}}
   else if(POL.sw||POL.done){phase="done";Tnow=25;fieldOn=false;aT=m.a;}else{phase="ready";Tnow=25;fieldOn=false;aT=0;POL.surf=0;}
   POL.aLive+=(aT-POL.aLive)*.08;document.getElementById("polphase").textContent=phase;
@@ -3910,6 +3911,12 @@ function pol3dInit(){const cv=document.getElementById("polcv3");const R=new THRE
   {const fg=new THREE.PlaneGeometry(2.7,1.5,24,14),fp=fg.attributes.position;for(let i=0;i<fp.count;i++)fp.setZ(i,(p3Fr(Math.sin(i*4.1)*512.3)-.5)*.006);fg.computeVertexNormals();const foil=new THREE.Mesh(fg,new THREE.MeshStandardMaterial({color:0xd6dade,metalness:.95,roughness:.38,side:THREE.DoubleSide}));foil.rotation.x=-Math.PI/2;foil.position.y=.474;sc.add(foil);sc.userData.foil=foil;
    /* each yarn glued in a paper frame, turned yarn-side down onto the foil: the yarn in the window lies on the earthed foil, the card holds its ends */
    const cdM=new THREE.MeshStandardMaterial({color:0xeee6d2,roughness:.9});const decal=(t,w,h,up)=>{const c=document.createElement("canvas");c.width=512;c.height=Math.round(512*h/w);const x=c.getContext("2d");x.fillStyle="#3b3226";x.font="italic 600 "+Math.round(c.height*.46)+"px Georgia";x.textAlign="center";x.textBaseline="middle";x.fillText(t,256,c.height/2);const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false}));m.rotation.x=up?-Math.PI/2:Math.PI/2;return m;};[0].forEach(z=>{const fg=new THREE.Group();[-1.1,1.1].forEach(x=>{const t=new THREE.Mesh(new THREE.BoxGeometry(.5,.012,1.26),cdM);t.position.set(x,0,z);fg.add(t);});[-.56,.56].forEach(dz=>{const s=new THREE.Mesh(new THREE.BoxGeometry(1.72,.012,.14),cdM);s.position.set(0,0,z+dz);fg.add(s);});fg.position.y=.55;fg.rotation.z=.072;sc.add(fg);});}
+  /* corona footprint: after poling the foil in the window shows a pale round mark, with the yarn's dark shadow across it (as seen in the lab) */
+  const foot=(()=>{const c=document.createElement("canvas");c.width=c.height=256;const x=c.getContext("2d");
+    const g=x.createRadialGradient(128,128,10,128,128,124);g.addColorStop(0,"rgba(214,228,255,.95)");g.addColorStop(.6,"rgba(176,196,246,.7)");g.addColorStop(.84,"rgba(150,170,230,.5)");g.addColorStop(.9,"rgba(90,100,140,.55)");g.addColorStop(1,"rgba(90,100,140,0)");
+    x.fillStyle=g;x.beginPath();x.arc(128,128,124,0,7);x.fill();x.strokeStyle="rgba(28,32,44,.85)";x.lineCap="round";[-9,9].forEach(d=>{x.lineWidth=4;x.beginPath();x.moveTo(14,128+d-6);x.lineTo(242,128+d+6);x.stroke();});
+    const m=new THREE.Mesh(new THREE.PlaneGeometry(1.02,1.02),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,opacity:0,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.set(0,.479,0);m.visible=false;sc.add(m);return m;})();
+  const lFP=p3Label("corona footprint on the foil","#CFC4FF");lFP.scale.set(2.3,.43,1);lFP.position.set(-.35,.95,-.95);lFP.visible=false;sc.add(lFP);
   /* dipoles: small arrows through the yarn. Grey and random when unpoled, cyan and lined up when switched */
   const shG=new THREE.CylinderGeometry(.018,.018,.24,6),hdG=new THREE.ConeGeometry(.055,.1,10);
   const mOn=new THREE.MeshBasicMaterial({color:0x7fe3ec}),mOff=new THREE.MeshBasicMaterial({color:0x9aa3aa,transparent:true,opacity:.75});const arrows=[];
@@ -3992,7 +3999,7 @@ function pol3dInit(){const cv=document.getElementById("polcv3");const R=new THRE
   /* labels */
   const lN=p3Label(""),lG=p3Label(""),lP=p3Label(""),lS=p3Label("","#E8C13C"),lG1=p3Label("","#7FE3EC"),lG2=p3Label("","#7FE3EC");lG1.scale.set(1.3,.24,1);lG2.scale.set(1.3,.24,1);sc.add(lN,lG,lP,lS,lG1,lG2);
   const gapL=new THREE.LineSegments(new THREE.BufferGeometry().setAttribute("position",new THREE.BufferAttribute(new Float32Array(30),3)),new THREE.LineBasicMaterial({color:0x7fe3ec,transparent:true,opacity:.6}));sc.add(gapL);
-  eG.visible=!!window.__polE;lEN.visible=lEF.visible=false;window.__polElec=on=>{eG.visible=on;oc.autoRotate=false;lEN.visible=lEF.visible=false;if(on){eA.t0=performance.now();eA.sT.scale.y=eA.sB.scale.y=.001;[eA.bA,eA.bB].concat(eA.pads).forEach(o=>{o.visible=false;});}else{eA.t0=0;eA.br.visible=false;}};if(window.__polE)eA.t0=performance.now();Object.assign(P3,{eA,eG,lEN,lEF,under:[floor,pg,ped,hp,gp,heat],HW,R,sc,cam,oc,hpM,heat,arrows,mOn,mOff,surf,grid,needle,rod,glow,tipL,ions,io,NI,spk,spkL,halo,lN,lG,lP,lS,lG1,lG2,gapL,shG,hdG,glowT,glowI:0,Y:new THREE.Vector3(0,1,0),tv:new THREE.Vector3()});p3MicroInit();}
+  eG.visible=!!window.__polE;lEN.visible=lEF.visible=false;window.__polElec=on=>{eG.visible=on;oc.autoRotate=false;lEN.visible=lEF.visible=false;if(on){eA.t0=performance.now();eA.sT.scale.y=eA.sB.scale.y=.001;[eA.bA,eA.bB].concat(eA.pads).forEach(o=>{o.visible=false;});}else{eA.t0=0;eA.br.visible=false;}};if(window.__polE)eA.t0=performance.now();Object.assign(P3,{foot,lFP,eA,eG,lEN,lEF,under:[floor,pg,ped,hp,gp,heat],HW,R,sc,cam,oc,hpM,heat,arrows,mOn,mOff,surf,grid,needle,rod,glow,tipL,ions,io,NI,spk,spkL,halo,lN,lG,lP,lS,lG1,lG2,gapL,shG,hdG,glowT,glowI:0,Y:new THREE.Vector3(0,1,0),tv:new THREE.Vector3()});p3MicroInit();}
 /* keeps the hardware in step with the sliders: tubing on the rod, standoffs under the grid, the grid lead, the supply lights */
 function p3HW(S,yG,yT,rl,on){const H=S.HW;if(!H)return;/* bare rod below, blue colour band, then the clear tubing up to the holder */const ex=Math.max(.6,rl*.5),sl=Math.max(.1,rl-ex);H.sheath.scale.y=sl/4;H.sheath.position.y=.5+ex+sl/2;H.wBand.position.y=.5+ex-.02;
   H.stand.forEach(m=>{m.scale.y=Math.max(.05,yG-.49);m.position.y=(yG+.47)/2;});H.lW.position.set(1.3,yT+1.25,0);H.lPT.position.set(-1.85,.47+(yG-.47)*.35,.9);H.lRB.position.set(1.55,yG+.66,.9);
@@ -4073,7 +4080,7 @@ function pol3d(t,Tnow,fieldOn,m){if(!P3.R)pol3dInit();const S=P3,cv=document.get
     S.ions.material.color.setHex(col);S.ions.material.opacity=.9*S.glowI;S.ions.visible=S.glowI>.01;
     if(S.ions.visible){const ip=S.ions.geometry.attributes.position.array,y1=yS+.07;for(let i=0;i<S.NI;i++){const o=S.io[i],ph=(ts*.6+o.p)%1;ip[i*3]=o.x*ph;ip[i*3+1]=yT-(yT-y1)*ph;ip[i*3+2]=o.z*ph;}S.ions.geometry.attributes.position.needsUpdate=true;}
     p3Dip(S,S.arrows,a,up,dt,ts);
-    S.surf.material.color.setHex(col);S.surf.material.opacity=.85*POL.surf;
+    S.surf.material.color.setHex(col);S.surf.material.opacity=.85*POL.surf;S.foot.material.opacity=.9*(POL.foot||0);S.foot.visible=(POL.foot||0)>.01;S.lFP.visible=(POL.foot||0)>.6&&!seq;
     const arc=m.spark&&fieldOn&&Math.random()<.35;S.spk.visible=arc;S.spkL.intensity=arc?2.5:0;
     if(arc){const p=S.spk.geometry.attributes.position.array,airGap=m.airE>3,y0=airGap?yT:yG,y1=airGap?yG:yS+.08,x1=(Math.random()-.5)*1.6;
       for(let i=0;i<14;i++){const f=i/13,mid=i&&i<13;p[i*3]=x1*f+(mid?(Math.random()-.5)*.28:0);p[i*3+1]=y0+(y1-y0)*f;p[i*3+2]=mid?(Math.random()-.5)*.2:0;}
